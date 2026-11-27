@@ -1,0 +1,206 @@
+"""Core scanning logic for envguard. Standard library only."""
+from __future__ import annotations
+
+import fnmatch
+import math
+import os
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "dist",
+             "build", ".next", ".idea", ".vscode", "target", ".tox", ".mypy_cache"}
+CODE_EXT = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".go", ".rb",
+            ".php", ".java", ".kt", ".rs", ".sh"}
+MAX_FILE_BYTES = 1_000_000
+
+# (language-agnostic) patterns that read an environment variable by name
+USAGE_PATTERNS = [
+    re.compile(r"""os\.environ\.get\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]"""),
+    re.compile(r"""os\.environ\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]"""),
+    re.compile(r"""os\.getenv\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]"""),
+    re.compile(r"""process\.env\.([A-Za-z_][A-Za-z0-9_]*)"""),
+    re.compile(r"""process\.env\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]"""),
+    re.compile(r"""import\.meta\.env\.([A-Za-z_][A-Za-z0-9_]*)"""),
+    re.compile(r"""os\.Getenv\(\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*\)"""),
+    re.compile(r"""ENV\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]"""),
+    re.compile(r"""getenv\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\)"""),
+]
+# Variables every runtime provides; never worth declaring.
+BUILTIN_VARS = {"PATH", "HOME", "USER", "PWD", "SHELL", "LANG", "TERM", "TMPDIR",
+                "NODE_ENV", "PYTHONPATH", "CI", "HOSTNAME", "TZ", "DEBUG"}
+
+SECRET_PATTERNS = {
+    "AWS access key id": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    "GitHub token": re.compile(r"\bgh[pousr]_[A-Za-z0-9]{36,}\b"),
+    "GitHub fine-grained token": re.compile(r"\bgithub_pat_[A-Za-z0-9_]{50,}\b"),
+    "Slack token": re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"),
+    "Google API key": re.compile(r"\bAIza[0-9A-Za-z_\-]{35}\b"),
+    "Stripe live key": re.compile(r"\b[sr]k_live_[0-9A-Za-z]{20,}\b"),
+    "Private key block": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
+    "JWT": re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"),
+}
+ASSIGN_RE = re.compile(
+    r"""(?i)\b([A-Za-z0-9_]*(?:secret|password|passwd|token|api[_-]?key|private[_-]?key)[A-Za-z0-9_]*)\b\s*[:=]\s*['"]([^'"\s]{12,})['"]""")
+PLACEHOLDER_RE = re.compile(
+    r"(?i)(your|change|example|placeholder|xxx|<.*>|\$\{|\{\{|process\.env|os\.environ|getenv|todo|dummy|test|sample|\*\*\*)")
+
+
+@dataclass
+class Finding:
+    kind: str          # missing | unused | secret | gitignore
+    severity: str      # error | warning
+    message: str
+    file: str = ""
+    line: int = 0
+
+    def to_dict(self) -> dict:
+        return {"kind": self.kind, "severity": self.severity,
+                "message": self.message, "file": self.file, "line": self.line}
+
+
+@dataclass
+class Report:
+    findings: list = field(default_factory=list)
+    used_vars: dict = field(default_factory=dict)      # name -> first (file, line)
+    declared_vars: set = field(default_factory=set)
+    files_scanned: int = 0
+
+    @property
+    def errors(self) -> int:
+        return sum(1 for f in self.findings if f.severity == "error")
+
+    @property
+    def warnings(self) -> int:
+        return sum(1 for f in self.findings if f.severity == "warning")
+
+
+def parse_env_file(path: Path) -> dict:
+    """Parse KEY=VALUE lines. Ignores comments/blank lines; strips `export `."""
+    out = {}
+    for raw in path.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        if "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+            out[key] = value.strip().strip("'\"")
+    return out
+
+
+def shannon_entropy(s: str) -> float:
+    if not s:
+        return 0.0
+    counts = {c: s.count(c) for c in set(s)}
+    return -sum(n / len(s) * math.log2(n / len(s)) for n in counts.values())
+
+
+def load_gitignore(root: Path) -> list:
+    gi = root / ".gitignore"
+    if not gi.is_file():
+        return []
+    pats = []
+    for line in gi.read_text(encoding="utf-8", errors="ignore").splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and not line.startswith("!"):
+            pats.append(line.rstrip("/").lstrip("/"))
+    return pats
+
+
+def is_ignored(rel: str, patterns: list) -> bool:
+    name = os.path.basename(rel)
+    for p in patterns:
+        if fnmatch.fnmatch(name, p) or fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(rel, p + "/*"):
+            return True
+    return False
+
+
+def iter_files(root: Path):
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for fn in filenames:
+            yield Path(dirpath) / fn
+
+
+def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
+         ignore_vars=(), exclude=()) -> Report:
+    root = Path(root).resolve()
+    report = Report()
+    ignore = set(ignore_vars) | BUILTIN_VARS
+    gitignore = load_gitignore(root)
+    has_git = (root / ".git").exists() or (root / ".gitignore").exists()
+
+    example = root / example_name
+    if example.is_file():
+        report.declared_vars = set(parse_env_file(example))
+
+    for path in iter_files(root):
+        rel = path.relative_to(root).as_posix()
+        name = path.name
+        if any(fnmatch.fnmatch(rel, e) or fnmatch.fnmatch(rel, e.rstrip("/") + "/*")
+               for e in exclude):
+            continue
+
+        # real .env files must be git-ignored
+        if has_git and (name == ".env" or (name.startswith(".env.") and name not in
+                                           (".env.example", ".env.sample", ".env.template"))):
+            if not is_ignored(rel, gitignore):
+                report.findings.append(Finding(
+                    "gitignore", "error",
+                    f"{rel} is not git-ignored; add '{name}' to .gitignore", rel))
+
+        try:
+            if path.stat().st_size > MAX_FILE_BYTES:
+                continue
+            text = path.read_text(encoding="utf-8", errors="strict")
+        except (UnicodeDecodeError, OSError):
+            continue
+        report.files_scanned += 1
+        is_template = name in (".env.example", ".env.sample", ".env.template")
+
+        for lineno, line in enumerate(text.splitlines(), 1):
+            if path.suffix in CODE_EXT:
+                for pat in USAGE_PATTERNS:
+                    for m in pat.finditer(line):
+                        var = m.group(1)
+                        if var not in ignore:
+                            report.used_vars.setdefault(var, (rel, lineno))
+            if check_secrets and not is_template and name != "envguard.py":
+                _scan_secrets(rel, lineno, line, report)
+
+    for var, (rel, lineno) in sorted(report.used_vars.items()):
+        if var not in report.declared_vars:
+            report.findings.append(Finding(
+                "missing", "error",
+                f"{var} is used in code but not declared in {example_name}", rel, lineno))
+    if example.is_file():
+        for var in sorted(report.declared_vars - set(report.used_vars) - ignore):
+            report.findings.append(Finding(
+                "unused", "warning",
+                f"{var} is declared in {example_name} but never read in code", example_name))
+    elif report.used_vars:
+        report.findings.append(Finding(
+            "missing", "warning",
+            f"{example_name} not found; run 'envguard init' to generate it", example_name))
+    return report
+
+
+def _scan_secrets(rel: str, lineno: int, line: str, report: Report) -> None:
+    for label, pat in SECRET_PATTERNS.items():
+        if pat.search(line):
+            report.findings.append(Finding("secret", "error", f"Possible {label}", rel, lineno))
+            return
+    m = ASSIGN_RE.search(line)
+    if m and not PLACEHOLDER_RE.search(m.group(2)) and shannon_entropy(m.group(2)) >= 3.0:
+        report.findings.append(Finding(
+            "secret", "error", f"Hard-coded value assigned to '{m.group(1)}'", rel, lineno))
+
+
+def render_example(report: Report) -> str:
+    names = sorted(set(report.used_vars) | report.declared_vars)
+    return "\n".join(f"{n}=" for n in names) + ("\n" if names else "")
