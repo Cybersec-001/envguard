@@ -7,7 +7,7 @@ name = "envguard"
 version = "0.1.0"
 description = "Catch environment variable drift and leaked secrets before they ship."
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.9"
 license = {text = "MIT"}
 authors = [{name = "Deepak Tiwari"}]
 keywords = ["env", "dotenv", "secrets", "devtools", "cli", "security"]
