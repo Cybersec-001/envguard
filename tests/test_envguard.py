@@ -1,0 +1,133 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from envguard.cli import main
+from envguard.scanner import parse_env_file, scan, shannon_entropy
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def make(files: dict) -> Path:
+    d = Path(tempfile.mkdtemp())
+    for name, content in files.items():
+        p = d / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content, encoding="utf-8")
+    return d
+
+
+class ParseTests(unittest.TestCase):
+    def test_parse_env(self):
+        d = make({".env": "# c\nA=1\nexport B='two'\n\nbad line\nC=\n"})
+        self.assertEqual(parse_env_file(d / ".env"), {"A": "1", "B": "two", "C": ""})
+
+    def test_entropy(self):
+        self.assertLess(shannon_entropy("aaaaaaaa"), 1)
+        self.assertGreater(shannon_entropy("aZ3$kP9qLm2Xv7Rt"), 3)
+
+
+class DriftTests(unittest.TestCase):
+    def test_missing_and_unused(self):
+        d = make({"app.py": "import os\nos.getenv('DB_URL')\nos.environ['API_HOST']\n",
+                  ".env.example": "DB_URL=\nOLD_VAR=\n"})
+        r = scan(d)
+        kinds = {(f.kind, f.message.split()[0]) for f in r.findings}
+        self.assertIn(("missing", "API_HOST"), kinds)
+        self.assertIn(("unused", "OLD_VAR"), kinds)
+        self.assertNotIn(("missing", "DB_URL"), kinds)
+
+    def test_node_and_vite_and_go(self):
+        d = make({"a.js": "const k = process.env.STRIPE_ID; const v = import.meta.env.VITE_X;",
+                  "m.go": 'x := os.Getenv("GO_VAR")', ".env.example": ""})
+        r = scan(d)
+        self.assertEqual(set(r.used_vars), {"STRIPE_ID", "VITE_X", "GO_VAR"})
+
+    def test_builtins_and_ignore(self):
+        d = make({"a.py": "os.getenv('PATH'); os.getenv('MINE')", ".env.example": ""})
+        self.assertEqual(set(scan(d, ignore_vars=["MINE"]).used_vars), set())
+
+    def test_skips_node_modules(self):
+        d = make({"node_modules/x/i.js": "process.env.HIDDEN", "a.js": "1"})
+        self.assertNotIn("HIDDEN", scan(d).used_vars)
+
+
+class GitignoreTests(unittest.TestCase):
+    def test_unignored_env_flagged(self):
+        d = make({".env": "A=1\n", ".gitignore": "node_modules\n"})
+        self.assertTrue(any(f.kind == "gitignore" for f in scan(d).findings))
+
+    def test_ignored_env_ok(self):
+        d = make({".env": "A=1\n", ".gitignore": ".env\n"})
+        self.assertFalse(any(f.kind == "gitignore" for f in scan(d).findings))
+
+    def test_example_never_flagged(self):
+        d = make({".env.example": "A=\n", ".gitignore": "x\n"})
+        self.assertFalse(any(f.kind == "gitignore" for f in scan(d).findings))
+
+
+class SecretTests(unittest.TestCase):
+    def test_known_formats(self):
+        d = make({"c.py": "k = 'AKIAIOSFODNN7EXAMPLE'\n"
+                          "t = 'ghp_" + "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8" + "'\n"})
+        msgs = [f.message for f in scan(d).findings if f.kind == "secret"]
+        self.assertEqual(len(msgs), 2)
+
+    def test_assignment_high_entropy(self):
+        d = make({"s.py": 'API_KEY = "x9Kq2LmZ8vTr4WpB7nYc"\n'})
+        self.assertTrue(any(f.kind == "secret" for f in scan(d).findings))
+
+    def test_placeholders_ignored(self):
+        d = make({"s.py": 'password = "your-password-here"\ntoken = "changeme-example-token"\n'
+                          'secret = os.environ["X_SECRET_VALUE_LONG"]\n'})
+        self.assertFalse(any(f.kind == "secret" for f in scan(d).findings))
+
+    def test_no_secrets_flag(self):
+        d = make({"c.py": "k = 'AKIAIOSFODNN7EXAMPLE'"})
+        self.assertFalse(any(f.kind == "secret" for f in scan(d, check_secrets=False).findings))
+
+
+class ExcludeTests(unittest.TestCase):
+    def test_exclude(self):
+        d = make({"tests/t.py": "os.getenv('FIXTURE')", "a.py": "1", ".env.example": ""})
+        self.assertIn("FIXTURE", scan(d).used_vars)
+        self.assertNotIn("FIXTURE", scan(d, exclude=["tests"]).used_vars)
+
+
+class CliTests(unittest.TestCase):
+    def test_exit_codes(self):
+        bad = make({"a.py": "os.getenv('NEW_ONE')", ".env.example": ""})
+        good = make({"a.py": "os.getenv('NEW_ONE')", ".env.example": "NEW_ONE=\n"})
+        self.assertEqual(main(["check", str(bad)]), 1)
+        self.assertEqual(main(["check", str(good)]), 0)
+
+    def test_strict_warnings(self):
+        d = make({"a.py": "x=1", ".env.example": "UNUSED=\n"})
+        self.assertEqual(main(["check", str(d)]), 0)
+        self.assertEqual(main(["check", str(d), "--strict"]), 1)
+
+    def test_init_creates_and_refuses_overwrite(self):
+        d = make({"a.py": "os.getenv('B_VAR'); os.getenv('A_VAR')"})
+        self.assertEqual(main(["init", str(d)]), 0)
+        self.assertEqual((d / ".env.example").read_text(), "A_VAR=\nB_VAR=\n")
+        self.assertEqual(main(["init", str(d)]), 2)
+        self.assertEqual(main(["init", str(d), "--force"]), 0)
+
+    def test_json_output_via_subprocess(self):
+        d = make({"a.py": "os.getenv('Z_VAR')", ".env.example": ""})
+        p = subprocess.run([sys.executable, "-m", "envguard", "check", str(d), "--json"],
+                           capture_output=True, text=True, cwd=ROOT)
+        self.assertEqual(p.returncode, 1)
+        data = json.loads(p.stdout)
+        self.assertEqual(data["errors"], 1)
+        self.assertEqual(data["findings"][0]["kind"], "missing")
+
+    def test_bad_path(self):
+        self.assertEqual(main(["check", "/no/such/dir"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
