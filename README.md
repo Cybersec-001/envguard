@@ -8,7 +8,7 @@ A small, zero-dependency CLI that answers three questions every project eventual
 2. **Is anything in `.env.example` dead?** (stale config nobody remembers)
 3. **Did a real secret or an un-ignored `.env` slip into the repo?**
 
-![envguard output](docs/demo.png)
+![envguard output](docs/1-demo.png)
 
 ## Why
 
