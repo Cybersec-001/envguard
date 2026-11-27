@@ -1,0 +1,73 @@
+"""Command line interface: `envguard check` and `envguard init`."""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from . import __version__
+from .scanner import render_example, scan
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="envguard", description=__doc__)
+    p.add_argument("--version", action="version", version=f"envguard {__version__}")
+    sub = p.add_subparsers(dest="command", required=True)
+
+    c = sub.add_parser("check", help="scan a project and report problems")
+    c.add_argument("path", nargs="?", default=".")
+    c.add_argument("--example", default=".env.example", help="template file name")
+    c.add_argument("--json", action="store_true", help="machine-readable output")
+    c.add_argument("--no-secrets", action="store_true", help="skip secret scanning")
+    c.add_argument("--ignore", action="append", default=[], metavar="VAR",
+                   help="env var to ignore (repeatable)")
+    c.add_argument("--exclude", action="append", default=[], metavar="GLOB",
+                   help="path glob to skip, e.g. 'tests/*' (repeatable)")
+    c.add_argument("--strict", action="store_true", help="treat warnings as errors")
+
+    i = sub.add_parser("init", help="generate .env.example from variables used in code")
+    i.add_argument("path", nargs="?", default=".")
+    i.add_argument("--example", default=".env.example")
+    i.add_argument("--force", action="store_true", help="overwrite an existing file")
+    return p
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    root = Path(args.path)
+    if not root.is_dir():
+        print(f"envguard: {root} is not a directory", file=sys.stderr)
+        return 2
+
+    if args.command == "init":
+        target = root / args.example
+        if target.exists() and not args.force:
+            print(f"envguard: {target} exists (use --force to overwrite)", file=sys.stderr)
+            return 2
+        report = scan(root, args.example, check_secrets=False)
+        target.write_text(render_example(report), encoding="utf-8")
+        print(f"Wrote {target} with {len(set(report.used_vars) | report.declared_vars)} variables")
+        return 0
+
+    report = scan(root, args.example, check_secrets=not args.no_secrets, ignore_vars=args.ignore,
+                  exclude=args.exclude)
+    if args.json:
+        print(json.dumps({
+            "files_scanned": report.files_scanned,
+            "errors": report.errors, "warnings": report.warnings,
+            "findings": [f.to_dict() for f in report.findings]}, indent=2))
+    else:
+        for f in report.findings:
+            loc = f"{f.file}:{f.line}" if f.line else f.file
+            tag = "ERROR" if f.severity == "error" else "WARN "
+            print(f"{tag} [{f.kind}] {loc}  {f.message}")
+        print(f"\n{report.files_scanned} files scanned, "
+              f"{report.errors} error(s), {report.warnings} warning(s)")
+    if report.errors or (args.strict and report.warnings):
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
