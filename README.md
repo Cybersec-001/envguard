@@ -22,7 +22,7 @@ cd envguard
 pip install .
 ```
 
-Python 3.8+, no third-party packages.
+Python 3.9+, no third-party packages.
 
 ## Usage
 
