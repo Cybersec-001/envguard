@@ -7,7 +7,7 @@ from envguard.scanner import scan
 
 def make(files: dict) -> Path:
     d = Path(tempfile.mkdtemp())
-    for name, content in files.items.items():
+    for name, content in files.items():
         p = d / name
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8")

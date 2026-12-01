@@ -27,7 +27,7 @@ USAGE_PATTERNS = [
     re.compile(r"""getenv\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\)"""),
     re.compile(r"""environ\.get\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]"""),
     re.compile(r"""environ\.setdefault\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]"""),
-    re.compile(r"""environ\[\s*['"]([A
+    re.compile(r"""environ\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]"""),
 ]
 # Variables every runtime provides; never worth declaring.
 BUILTIN_VARS = {"PATH", "HOME", "USER", "PWD", "SHELL", "LANG", "TERM", "TMPDIR",
