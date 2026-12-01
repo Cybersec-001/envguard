@@ -28,6 +28,7 @@ USAGE_PATTERNS = [
     re.compile(r"""environ\.get\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]"""),
     re.compile(r"""environ\.setdefault\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]"""),
     re.compile(r"""environ\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]"""),
+    re.compile(r"""env::var\(\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*\)"""),
 ]
 
 # Shell variable expansions ($VAR / ${VAR}); applied only to .sh files.
