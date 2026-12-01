@@ -29,6 +29,12 @@ USAGE_PATTERNS = [
     re.compile(r"""environ\.setdefault\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]"""),
     re.compile(r"""environ\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]"""),
 ]
+
+# Shell variable expansions ($VAR / ${VAR}); applied only to .sh files.
+SHELL_USAGE_PATTERNS = [
+    re.compile(r"""\$\{([A-Za-z_][A-Za-z0-9_]*)\}"""),
+    re.compile(r"""\$([A-Za-z_][A-Za-z0-9_]*)"""),
+]
 # Variables every runtime provides; never worth declaring.
 BUILTIN_VARS = {"PATH", "HOME", "USER", "PWD", "SHELL", "LANG", "TERM", "TMPDIR",
                 "NODE_ENV", "PYTHONPATH", "CI", "HOSTNAME", "TZ", "DEBUG"}
@@ -168,7 +174,8 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
 
         for lineno, line in enumerate(text.splitlines(), 1):
             if path.suffix in CODE_EXT:
-                for pat in USAGE_PATTERNS:
+                pats = USAGE_PATTERNS + (SHELL_USAGE_PATTERNS if path.suffix == ".sh" else [])
+                for pat in pats:
                     for m in pat.finditer(line):
                         var = m.group(1)
                         if var not in ignore:

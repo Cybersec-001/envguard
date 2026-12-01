@@ -1,0 +1,62 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from envguard.scanner import scan
+
+
+def make(files: dict) -> Path:
+    d = Path(tempfile.mkdtemp())
+    for name, content in files.items(): 
+        p = d / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content, encoding="utf-8")
+    return d
+
+
+def missing_vars(report):
+    return {f.message.split(" ")[0] for f in report.findings if f.kind == "missing"}
+
+
+class ShellUsageTests(unittest.TestCase):
+    """$VAR and ${VAR} expansions in .sh files must count as usage."""
+
+    def test_braced_expansion_is_detected(self):
+        d = make({
+            ".env.example": "DB_URL=\n",
+            "deploy.sh": "#!/bin/sh\necho \"${DB_URL}\"\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), set())
+
+    def test_plain_expansion_is_detected(self):
+        d = make({
+            ".env.example": "API_KEY=\n",
+            "deploy.sh": "#!/bin/sh\ncurl -H \"Authorization: Bearer $API_KEY\" https://x\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), set())
+
+    def test_undeclared_shell_var_still_flagged(self):
+        d = make({
+            ".env.example": "",
+            "deploy.sh": "#!/bin/sh\necho \"$MISSING_VAR\"\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), {"MISSING_VAR"})
+
+    def test_positional_and_builtin_vars_ignored(self):
+        d = make({
+            ".env.example": "",
+            "deploy.sh": "#!/bin/sh\necho \"$1 $PATH $HOME\"\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), set())
+
+    def test_shell_patterns_not_applied_to_other_languages(self):
+        # $name in PHP is an ordinary variable, not an env lookup.
+        d = make({
+            ".env.example": "",
+            "index.php": "<?php\n$name = 'x';\n?>\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), set())
+
+
+if __name__ == "__main__":
+    unittest.main()
