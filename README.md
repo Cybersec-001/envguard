@@ -45,8 +45,9 @@ Exit codes: `0` clean, `1` problems found, `2` bad usage.
 | `.env` / `.env.*` not covered by `.gitignore` | error | `.env` committed by accident |
 | Known secret formats (AWS, GitHub, Slack, Stripe, Google, JWT, private keys) | error | `AKIA...` |
 | Hard-coded high-entropy value in `password` / `token` / `api_key` assignments | error | `API_KEY = "x9Kq..."` |
+| Key declared more than once in `.env.example` | warning | duplicate `DATABASE_URL=` lines |
 
-Reads env vars from Python (`os.getenv`, `os.environ[...]`, `os.environ.get`), JavaScript/TypeScript (`process.env.X`, `import.meta.env.X`), Go (`os.Getenv`), Ruby (`ENV[...]`), PHP/others (`getenv(...)`). Skips `node_modules`, `.git`, virtualenvs and build folders.
+Reads env vars from Python (`os.getenv`, `os.environ[...]`, `os.environ.get`), JavaScript/TypeScript (`process.env.X`, `import.meta.env.X`), Go (`os.Getenv`), Rust (`env::var`), Ruby (`ENV[...]`), PHP/others (`getenv(...)`), and shell scripts (`$VAR` / `${VAR}` in `.sh` files). Skips `node_modules`, `.git`, virtualenvs and build folders.
 
 ## Use in CI
 
