@@ -35,6 +35,20 @@ class ShellUsageTests(unittest.TestCase):
         })
         self.assertEqual(missing_vars(scan(d)), set())
 
+    def test_expansions_with_operators_are_detected(self):
+        d = make({
+            ".env.example": "API_URL=\nTOKEN=\n",
+            "deploy.sh": "#!/bin/sh\necho \"${API_URL:-http://localhost}\"\n: \"${TOKEN:=fallback}\"\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), set())
+
+    def test_expansion_with_stripped_operator_still_flags_undeclared(self):
+        d = make({
+            ".env.example": "",
+            "deploy.sh": "#!/bin/sh\necho \"${MISSING_VAR:?required}\"\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), {"MISSING_VAR"})
+
     def test_undeclared_shell_var_still_flagged(self):
         d = make({
             ".env.example": "",

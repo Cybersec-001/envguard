@@ -33,7 +33,7 @@ USAGE_PATTERNS = [
 
 # Shell variable expansions ($VAR / ${VAR}); applied only to .sh files.
 SHELL_USAGE_PATTERNS = [
-    re.compile(r"""\$\{([A-Za-z_][A-Za-z0-9_]*)\}"""),
+    re.compile(r"""\$\{([A-Za-z_][A-Za-z0-9_]*)[^}]*\}"""),
     re.compile(r"""\$([A-Za-z_][A-Za-z0-9_]*)"""),
 ]
 # Variables every runtime provides; never worth declaring.
