@@ -85,9 +85,15 @@ class Report:
         return sum(1 for f in self.findings if f.severity == "warning")
 
 
-def parse_env_file(path: Path) -> dict:
-    """Parse KEY=VALUE lines. Ignores comments/blank lines; strips `export `."""
+def parse_env_file_full(path: Path) -> tuple:
+    """Parse KEY=VALUE lines; returns (mapping, duplicate keys).
+
+    Ignores comments/blank lines and strips `export `. Later duplicates
+    win, like python-dotenv; every key declared more than once is
+    reported once in the second return value.
+    """
     out = {}
+    dupes = []
     for raw in path.read_text(encoding="utf-8", errors="ignore").splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -99,8 +105,15 @@ def parse_env_file(path: Path) -> dict:
         key, _, value = line.partition("=")
         key = key.strip()
         if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+            if key in out and key not in dupes:
+                dupes.append(key)
             out[key] = value.strip().strip("'\"")
-    return out
+    return out, dupes
+
+
+def parse_env_file(path: Path) -> dict:
+    """Parse KEY=VALUE lines. Ignores comments/blank lines; strips `export `."""
+    return parse_env_file_full(path)[0]
 
 
 def shannon_entropy(s: str) -> float:
@@ -147,7 +160,13 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
 
     example = root / example_name
     if example.is_file():
-        report.declared_vars = set(parse_env_file(example))
+        declared, duplicate_keys = parse_env_file_full(example)
+        report.declared_vars = set(declared)
+        for key in duplicate_keys:
+            report.findings.append(Finding(
+                "duplicate", "warning",
+                f"{key} is declared more than once in {example_name}",
+                example_name))
 
     for path in iter_files(root):
         rel = path.relative_to(root).as_posix()
