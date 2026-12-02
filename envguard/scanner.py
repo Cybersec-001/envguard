@@ -35,6 +35,7 @@ USAGE_PATTERNS = [
 SHELL_USAGE_PATTERNS = [
     re.compile(r"""\$\{([A-Za-z_][A-Za-z0-9_]*)[^}]*\}"""),
     re.compile(r"""\$([A-Za-z_][A-Za-z0-9_]*)"""),
+    re.compile(r"""\bprintenv\s+([A-Za-z_][A-Za-z0-9_]*)"""),
 ]
 # Variables every runtime provides; never worth declaring.
 BUILTIN_VARS = {"PATH", "HOME", "USER", "PWD", "SHELL", "LANG", "TERM", "TMPDIR",

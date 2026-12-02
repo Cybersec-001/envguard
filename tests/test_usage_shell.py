@@ -63,6 +63,20 @@ class ShellUsageTests(unittest.TestCase):
         })
         self.assertEqual(missing_vars(scan(d)), set())
 
+    def test_printenv_is_detected(self):
+        d = make({
+            ".env.example": "REGION=\n",
+            "deploy.sh": "#!/bin/sh\nprintenv REGION\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), set())
+
+    def test_printenv_undeclared_still_flagged(self):
+        d = make({
+            ".env.example": "",
+            "deploy.sh": "#!/bin/sh\nprintenv MISSING_REGION\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), {"MISSING_REGION"})
+
     def test_shell_patterns_not_applied_to_other_languages(self):
         # $name in PHP is an ordinary variable, not an env lookup.
         d = make({
