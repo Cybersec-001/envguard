@@ -21,7 +21,7 @@ class DuplicateKeyTests(unittest.TestCase):
         d = make({".env": "A=1\nB=2\nA=3\n"})
         mapping, dupes = parse_env_file_full(d / ".env")
         self.assertEqual(mapping, {"A": "3", "B": "2"})  # later value wins
-        self.assertEqual(dupes, ["A"])
+        self.assertEqual(dupes, [("A", 3)])  # line of the repeat declaration
 
     def test_parse_env_file_behaviour_unchanged(self):
         d = make({".env": "A=1\nA=3\n"})
@@ -37,6 +37,8 @@ class DuplicateKeyTests(unittest.TestCase):
         self.assertEqual(sorted(f.message.split(" ")[0] for f in dup_findings),
                          ["API_KEY", "DB_URL"])
         self.assertTrue(all(f.severity == "warning" for f in dup_findings))
+        lines = {f.message.split(" ")[0]: f.line for f in dup_findings}
+        self.assertEqual(lines, {"DB_URL": 2, "API_KEY": 4})  # repeat lines
         self.assertEqual(report.errors, 0)  # warnings do not fail the run
 
     def test_no_duplicates_no_findings(self):
