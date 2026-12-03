@@ -57,6 +57,17 @@ class DriftTests(unittest.TestCase):
         kinds = {(f.kind, f.message.split()[0]) for f in scan(d).findings}
         self.assertIn(("missing", "GO_MISSING"), kinds)
 
+    def test_ruby_env_fetch_is_detected(self):
+        d = make({"app.rb": 'x = ENV.fetch("RUBY_VAR")', ".env.example": "RUBY_VAR=\n"})
+        r = scan(d)
+        self.assertIn("RUBY_VAR", r.used_vars)
+        self.assertNotIn(("missing", "RUBY_VAR"), {(f.kind, f.message.split()[0]) for f in r.findings})
+
+    def test_ruby_env_fetch_undeclared_still_flagged(self):
+        d = make({"app.rb": 'x = ENV.fetch("RUBY_MISSING")', ".env.example": ""})
+        kinds = {(f.kind, f.message.split()[0]) for f in scan(d).findings}
+        self.assertIn(("missing", "RUBY_MISSING"), kinds)
+
     def test_builtins_and_ignore(self):
         d = make({"a.py": "os.getenv('PATH'); os.getenv('MINE')", ".env.example": ""})
         self.assertEqual(set(scan(d, ignore_vars=["MINE"]).used_vars), set())
