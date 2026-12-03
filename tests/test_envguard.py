@@ -68,6 +68,17 @@ class DriftTests(unittest.TestCase):
         kinds = {(f.kind, f.message.split()[0]) for f in scan(d).findings}
         self.assertIn(("missing", "RUBY_MISSING"), kinds)
 
+    def test_deno_env_get_is_detected(self):
+        d = make({"main.ts": 'const x = Deno.env.get("DENO_VAR");', ".env.example": "DENO_VAR=\n"})
+        r = scan(d)
+        self.assertIn("DENO_VAR", r.used_vars)
+        self.assertNotIn(("missing", "DENO_VAR"), {(f.kind, f.message.split()[0]) for f in r.findings})
+
+    def test_deno_env_get_undeclared_still_flagged(self):
+        d = make({"main.ts": 'const x = Deno.env.get("DENO_MISSING");', ".env.example": ""})
+        kinds = {(f.kind, f.message.split()[0]) for f in scan(d).findings}
+        self.assertIn(("missing", "DENO_MISSING"), kinds)
+
     def test_builtins_and_ignore(self):
         d = make({"a.py": "os.getenv('PATH'); os.getenv('MINE')", ".env.example": ""})
         self.assertEqual(set(scan(d, ignore_vars=["MINE"]).used_vars), set())
