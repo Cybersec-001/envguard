@@ -11,7 +11,7 @@ from pathlib import Path
 SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "dist",
              "build", ".next", ".idea", ".vscode", "target", ".tox", ".mypy_cache"}
 CODE_EXT = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".go", ".rb",
-            ".php", ".java", ".kt", ".rs", ".sh"}
+            ".php", ".java", ".kt", ".rs", ".sh", ".c", ".h", ".cpp", ".hpp"}
 MAX_FILE_BYTES = 1_000_000
 
 # (language-agnostic) patterns that read an environment variable by name
