@@ -46,6 +46,17 @@ class DriftTests(unittest.TestCase):
         r = scan(d)
         self.assertEqual(set(r.used_vars), {"STRIPE_ID", "VITE_X", "GO_VAR"})
 
+    def test_go_lookupenv_is_detected(self):
+        d = make({"m.go": 'x, ok := os.LookupEnv("GO_LOOKUP")', ".env.example": "GO_LOOKUP=\n"})
+        r = scan(d)
+        self.assertIn("GO_LOOKUP", r.used_vars)
+        self.assertNotIn(("missing", "GO_LOOKUP"), {(f.kind, f.message.split()[0]) for f in r.findings})
+
+    def test_go_lookupenv_undeclared_still_flagged(self):
+        d = make({"m.go": 'x, _ := os.LookupEnv("GO_MISSING")', ".env.example": ""})
+        kinds = {(f.kind, f.message.split()[0]) for f in scan(d).findings}
+        self.assertIn(("missing", "GO_MISSING"), kinds)
+
     def test_builtins_and_ignore(self):
         d = make({"a.py": "os.getenv('PATH'); os.getenv('MINE')", ".env.example": ""})
         self.assertEqual(set(scan(d, ignore_vars=["MINE"]).used_vars), set())

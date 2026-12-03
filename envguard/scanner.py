@@ -23,6 +23,7 @@ USAGE_PATTERNS = [
     re.compile(r"""process\.env\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]"""),
     re.compile(r"""import\.meta\.env\.([A-Za-z_][A-Za-z0-9_]*)"""),
     re.compile(r"""os\.Getenv\(\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*\)"""),
+    re.compile(r"""os\.LookupEnv\(\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*\)"""),
     re.compile(r"""ENV\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]"""),
     re.compile(r"""getenv\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\)"""),
     re.compile(r"""environ\.get\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]"""),
