@@ -28,6 +28,20 @@ class RustUsageTests(unittest.TestCase):
         })
         self.assertEqual(missing_vars(scan(d)), set())
 
+    def test_env_macro_is_detected(self):
+        d = make({
+            ".env.example": "STATIC_URL=\n",
+            "main.rs": 'fn main() {\n    let url = env!("STATIC_URL");\n}\n',
+        })
+        self.assertEqual(missing_vars(scan(d)), set())
+
+    def test_option_env_macro_undeclared_still_flagged(self):
+        d = make({
+            ".env.example": "",
+            "main.rs": 'fn main() {\n    let url = option_env!("RUST_MISSING");\n}\n',
+        })
+        self.assertEqual(missing_vars(scan(d)), {"RUST_MISSING"})
+
     def test_undeclared_rust_var_still_flagged(self):
         d = make({
             ".env.example": "",
