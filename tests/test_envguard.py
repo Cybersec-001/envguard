@@ -92,6 +92,17 @@ class DriftTests(unittest.TestCase):
         kinds = {(f.kind, f.message.split()[0]) for f in scan(d).findings}
         self.assertIn(("missing", "CPP_MISSING"), kinds)
 
+    def test_environ_pop_is_detected(self):
+        d = make({"a.py": 'os.environ.pop("POP_VAR", None)', ".env.example": "POP_VAR=\n"})
+        r = scan(d)
+        self.assertIn("POP_VAR", r.used_vars)
+        self.assertNotIn(("missing", "POP_VAR"), {(f.kind, f.message.split()[0]) for f in r.findings})
+
+    def test_environ_pop_undeclared_still_flagged(self):
+        d = make({"a.py": 'os.environ.pop("POP_VAR_MISSING", None)', ".env.example": ""})
+        kinds = {(f.kind, f.message.split()[0]) for f in scan(d).findings}
+        self.assertIn(("missing", "POP_VAR_MISSING"), kinds)
+
     def test_builtins_and_ignore(self):
         d = make({"a.py": "os.getenv('PATH'); os.getenv('MINE')", ".env.example": ""})
         self.assertEqual(set(scan(d, ignore_vars=["MINE"]).used_vars), set())
