@@ -42,7 +42,7 @@ Exit codes: `0` clean, `1` problems found, `2` bad usage.
 |-------|----------|---------|
 | Variable used in code, missing from `.env.example` | error | `os.getenv("REDIS_URL")` |
 | Variable in `.env.example`, never used | warning | `OLD_FLAG=` |
-| `.env` / `.env.*` not covered by `.gitignore` | error | `.env` committed by accident |
+| `.env` / `.env.*` not covered by `.gitignore` | error | `.env` missing from `.gitignore` |
 | Known secret formats (AWS, GitHub, Slack, Stripe, Google, JWT, private keys) | error | `AKIA...` |
 | Hard-coded high-entropy value in `password` / `token` / `api_key` assignments | error | `API_KEY = "x9Kq..."` |
 | Key declared more than once in `.env.example` | warning | duplicate `DATABASE_URL=` lines |
@@ -66,7 +66,7 @@ python -m unittest discover -s tests -v
 
 ## Limitations
 
-Pattern based, so it cannot see variables read through dynamic names (`os.getenv(name)`). Secret detection is heuristic: review findings, and use `--ignore` / `--exclude` for false positives.
+Pattern based, so it cannot see variables read through dynamic names (`os.getenv(name)`). Secret detection is heuristic: review findings, and use `--ignore` / `--exclude` for false positives. The `.env` check reads `.gitignore` patterns only; it does not inspect the Git index, so a `.env` already tracked by Git is not flagged.
 
 ## License
 
