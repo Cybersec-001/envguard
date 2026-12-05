@@ -188,3 +188,47 @@ class CliTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def _git(d, *args):
+    subprocess.run(["git", *args], cwd=d, check=True, capture_output=True)
+
+
+class TrackedEnvTests(unittest.TestCase):
+    def _repo(self, files, track):
+        d = make(files)
+        _git(d, "init", "-q")
+        _git(d, "add", "-f", *track)
+        return d
+
+    def test_tracked_env_is_flagged_even_when_ignored(self):
+        d = self._repo({".env": "A=1\n", ".gitignore": ".env\n"}, [".env"])
+        kinds = [(f.kind, f.file) for f in scan(d).findings]
+        self.assertIn(("tracked", ".env"), kinds)
+        self.assertNotIn(("gitignore", ".env"), kinds)
+
+    def test_untracked_ignored_env_is_clean(self):
+        d = self._repo({".env": "A=1\n", ".gitignore": ".env\n", "x.txt": "x"}, ["x.txt"])
+        self.assertEqual([f for f in scan(d).findings if f.kind in ("tracked", "gitignore")], [])
+
+    def test_untracked_unignored_env_still_gets_gitignore_error(self):
+        d = self._repo({".env": "A=1\n", "x.txt": "x"}, ["x.txt"])
+        self.assertIn(("gitignore", ".env"), [(f.kind, f.file) for f in scan(d).findings])
+
+    def test_tracked_env_in_subdir_and_variant(self):
+        d = self._repo({"api/.env.production": "A=1\n", ".gitignore": ".env*\n"},
+                       ["api/.env.production"])
+        self.assertIn(("tracked", "api/.env.production"),
+                      [(f.kind, f.file) for f in scan(d).findings])
+
+    def test_tracked_template_is_fine(self):
+        d = self._repo({".env.example": "A=\n"}, [".env.example"])
+        self.assertEqual([f for f in scan(d).findings if f.kind == "tracked"], [])
+
+    def test_no_git_repo_does_not_crash(self):
+        d = make({".env": "A=1\n"})
+        self.assertEqual([f for f in scan(d).findings if f.kind == "tracked"], [])
+
+    def test_cli_exits_nonzero_on_tracked_env(self):
+        d = self._repo({".env": "A=1\n"}, [".env"])
+        self.assertEqual(main(["check", str(d), "--no-secrets"]), 1)
