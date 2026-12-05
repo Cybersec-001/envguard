@@ -12,7 +12,7 @@ from pathlib import Path
 SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "dist",
              "build", ".next", ".idea", ".vscode", "target", ".tox", ".mypy_cache"}
 CODE_EXT = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".go", ".rb",
-            ".php", ".java", ".kt", ".rs", ".sh", ".c", ".h", ".cpp", ".hpp"}
+            ".php", ".java", ".kt", ".rs", ".sh", ".c", ".h", ".cpp", ".hpp", ".cs"}
 MAX_FILE_BYTES = 1_000_000
 ENV_TEMPLATES = (".env.example", ".env.sample", ".env.template")
 
@@ -30,6 +30,7 @@ USAGE_PATTERNS = [
     re.compile(r"""os\.LookupEnv\(\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*\)"""),
     re.compile(r"""ENV\[\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\]"""),
     re.compile(r"""ENV\.fetch\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]"""),
+    re.compile(r"""Environment\.GetEnvironmentVariable\(\s*"([A-Za-z_][A-Za-z0-9_]*)"\s*\)"""),
     re.compile(r"""getenv\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]\s*\)"""),
     re.compile(r"""environ\.get\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]"""),
     re.compile(r"""environ\.pop\(\s*['"]([A-Za-z_][A-Za-z0-9_]*)['"]"""),
