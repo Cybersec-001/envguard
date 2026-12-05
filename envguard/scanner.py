@@ -5,6 +5,7 @@ import fnmatch
 import math
 import os
 import re
+import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -13,6 +14,7 @@ SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "dist",
 CODE_EXT = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".go", ".rb",
             ".php", ".java", ".kt", ".rs", ".sh", ".c", ".h", ".cpp", ".hpp"}
 MAX_FILE_BYTES = 1_000_000
+ENV_TEMPLATES = (".env.example", ".env.sample", ".env.template")
 
 # (language-agnostic) patterns that read an environment variable by name
 USAGE_PATTERNS = [
@@ -64,7 +66,7 @@ PLACEHOLDER_RE = re.compile(
 
 @dataclass
 class Finding:
-    kind: str          # missing | unused | secret | gitignore
+    kind: str          # missing | unused | secret | gitignore | tracked
     severity: str      # error | warning
     message: str
     file: str = ""
@@ -150,6 +152,24 @@ def is_ignored(rel: str, patterns: list) -> bool:
     return False
 
 
+def git_tracked_files(root: Path):
+    """Paths (relative to root, posix style) that Git tracks under root.
+
+    Returns None when git is missing or root is not inside a work tree,
+    so callers can tell "nothing tracked" from "could not ask".
+    """
+    try:
+        out = subprocess.run(["git", "ls-files", "-z", "--", "."], cwd=root,
+                             capture_output=True, check=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {p for p in out.decode("utf-8", errors="replace").split("\0") if p}
+
+
+def is_env_file(name: str) -> bool:
+    return name == ".env" or (name.startswith(".env.") and name not in ENV_TEMPLATES)
+
+
 def iter_files(root: Path):
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
@@ -164,6 +184,7 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
     ignore = set(ignore_vars) | BUILTIN_VARS
     gitignore = load_gitignore(root)
     has_git = (root / ".git").exists() or (root / ".gitignore").exists()
+    tracked = git_tracked_files(root) or set()
 
     example = root / example_name
     if example.is_file():
@@ -182,10 +203,15 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
                for e in exclude):
             continue
 
-        # real .env files must be git-ignored
-        if has_git and (name == ".env" or (name.startswith(".env.") and name not in
-                                           (".env.example", ".env.sample", ".env.template"))):
-            if not is_ignored(rel, gitignore):
+        # real .env files must not be tracked, and should be git-ignored
+        if is_env_file(name):
+            if rel in tracked:
+                # .gitignore does not matter once Git already tracks the file
+                report.findings.append(Finding(
+                    "tracked", "error",
+                    f"{rel} is tracked by Git; run 'git rm --cached {rel}' "
+                    "and rotate any secrets it held", rel))
+            elif has_git and not is_ignored(rel, gitignore):
                 report.findings.append(Finding(
                     "gitignore", "error",
                     f"{rel} is not git-ignored; add '{name}' to .gitignore", rel))
