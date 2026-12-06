@@ -136,6 +136,17 @@ class DriftTests(unittest.TestCase):
         kinds = {(f.kind, f.message.split()[0]) for f in scan(d).findings}
         self.assertIn(("missing", "EX_VAR_MISSING"), kinds)
 
+    def test_swift_environment_is_detected(self):
+        d = make({"a.swift": 'let x = ProcessInfo.processInfo.environment["SW_VAR"]', ".env.example": "SW_VAR=\n"})
+        r = scan(d)
+        self.assertIn("SW_VAR", r.used_vars)
+        self.assertNotIn(("missing", "SW_VAR"), {(f.kind, f.message.split()[0]) for f in r.findings})
+
+    def test_swift_environment_undeclared_still_flagged(self):
+        d = make({"a.swift": 'let x = ProcessInfo.processInfo.environment["SW_VAR_MISSING"]', ".env.example": ""})
+        kinds = {(f.kind, f.message.split()[0]) for f in scan(d).findings}
+        self.assertIn(("missing", "SW_VAR_MISSING"), kinds)
+
     def test_builtins_and_ignore(self):
         d = make({"a.py": "os.getenv('PATH'); os.getenv('MINE')", ".env.example": ""})
         self.assertEqual(set(scan(d, ignore_vars=["MINE"]).used_vars), set())
