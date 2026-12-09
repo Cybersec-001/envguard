@@ -14,6 +14,7 @@ SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "dist",
 CODE_EXT = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".go", ".rb",
             ".php", ".java", ".kt", ".rs", ".sh", ".c", ".h", ".cpp", ".hpp", ".cs",
             ".ex", ".exs", ".swift", ".dart"}
+JS_EXT = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
 MAX_FILE_BYTES = 1_000_000
 ENV_TEMPLATES = (".env.example", ".env.sample", ".env.template")
 
@@ -100,6 +101,10 @@ class Report:
 
 _SHELL_SINGLE_QUOTED_RE = re.compile(r"'[^']*'")
 _SHELL_COMMENT_RE = re.compile(r"(?:^|\s)#.*$")
+_JS_DESTRUCTURE_RE = re.compile(
+    r"""(?:const|let|var)\s*\{([^}]*)\}\s*=\s*(?:process\.env|import\.meta\.env)""")
+
+
 def _shell_code(line: str) -> str:
     """The part of a shell line where $VAR actually expands.
 
@@ -107,6 +112,21 @@ def _shell_code(line: str) -> str:
     written inside them is not a read of that variable.
     """
     return _SHELL_COMMENT_RE.sub("", _SHELL_SINGLE_QUOTED_RE.sub("''", line))
+
+
+def _js_destructured_env_names(line: str) -> list:
+    """Names read out of process.env by destructuring.
+
+    `const { API_URL, TOKEN: tok } = process.env` reads both API_URL and
+    TOKEN, and `const { PORT = "80" } = process.env` reads PORT.
+    """
+    names = []
+    for m in _JS_DESTRUCTURE_RE.finditer(line):
+        for part in m.group(1).split(","):
+            name = part.split(":")[0].split("=")[0].strip()
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name):
+                names.append(name)
+    return names
 
 
 def parse_env_file_full(path: Path) -> tuple:
@@ -254,6 +274,10 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
                             var = m.group(1)
                             if var not in ignore:
                                 report.used_vars.setdefault(var, (rel, lineno))
+                if path.suffix in JS_EXT:
+                    for var in _js_destructured_env_names(line):
+                        if var not in ignore:
+                            report.used_vars.setdefault(var, (rel, lineno))
             if check_secrets and not is_template and name != "envguard.py":
                 _scan_secrets(rel, lineno, line, report)
 
