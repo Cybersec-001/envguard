@@ -98,6 +98,17 @@ class Report:
         return sum(1 for f in self.findings if f.severity == "warning")
 
 
+_SHELL_SINGLE_QUOTED_RE = re.compile(r"'[^']*'")
+_SHELL_COMMENT_RE = re.compile(r"(?:^|\s)#.*$")
+def _shell_code(line: str) -> str:
+    """The part of a shell line where $VAR actually expands.
+
+    Single-quoted text and comments are literal to the shell, so a name
+    written inside them is not a read of that variable.
+    """
+    return _SHELL_COMMENT_RE.sub("", _SHELL_SINGLE_QUOTED_RE.sub("''", line))
+
+
 def parse_env_file_full(path: Path) -> tuple:
     """Parse KEY=VALUE lines; returns (mapping, duplicate keys).
 
@@ -232,12 +243,17 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
 
         for lineno, line in enumerate(text.splitlines(), 1):
             if path.suffix in CODE_EXT:
-                pats = USAGE_PATTERNS + (SHELL_USAGE_PATTERNS if path.suffix == ".sh" else [])
-                for pat in pats:
+                for pat in USAGE_PATTERNS:
                     for m in pat.finditer(line):
                         var = m.group(1)
                         if var not in ignore:
                             report.used_vars.setdefault(var, (rel, lineno))
+                if path.suffix == ".sh":
+                    for pat in SHELL_USAGE_PATTERNS:
+                        for m in pat.finditer(_shell_code(line)):
+                            var = m.group(1)
+                            if var not in ignore:
+                                report.used_vars.setdefault(var, (rel, lineno))
             if check_secrets and not is_template and name != "envguard.py":
                 _scan_secrets(rel, lineno, line, report)
 
