@@ -99,6 +99,28 @@ class ShellUsageTests(unittest.TestCase):
         })
         self.assertEqual(missing_vars(scan(d)), set())
 
+    def test_loop_variable_is_not_a_usage(self):
+        # `for f in *.log` defines f in the script; it is not an env var.
+        d = make({
+            ".env.example": "",
+            "rotate.sh": "#!/bin/sh\nfor f in *.log; do gzip \"$f\"; done\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), set())
+
+    def test_variable_the_script_assigns_is_not_a_usage(self):
+        d = make({
+            ".env.example": "",
+            "build.sh": "#!/bin/sh\nout=build/app.tar\ntar -cf \"$out\" app\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), set())
+
+    def test_env_read_after_assignment_of_other_vars_still_flagged(self):
+        d = make({
+            ".env.example": "",
+            "deploy.sh": "#!/bin/sh\nfor host in a b; do ssh \"$host\" \"$DEPLOY_TOKEN\"; done\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), {"DEPLOY_TOKEN"})
+
     def test_shell_patterns_not_applied_to_other_languages(self):
         # $name in PHP is an ordinary variable, not an env lookup.
         d = make({
