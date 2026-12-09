@@ -77,6 +77,28 @@ class ShellUsageTests(unittest.TestCase):
         })
         self.assertEqual(missing_vars(scan(d)), {"MISSING_REGION"})
 
+    def test_single_quoted_text_is_not_a_usage(self):
+        # The shell never expands $VAR inside single quotes.
+        d = make({
+            ".env.example": "",
+            "deploy.sh": "#!/bin/sh\necho 'no expansion here: $MISSING_VAR'\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), set())
+
+    def test_comment_text_is_not_a_usage(self):
+        d = make({
+            ".env.example": "",
+            "deploy.sh": "#!/bin/sh\n# TODO read $MISSING_VAR once the API lands\ntrue\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), set())
+
+    def test_double_quoted_expansion_next_to_single_quotes_is_detected(self):
+        d = make({
+            ".env.example": "REGION=\n",
+            "deploy.sh": "#!/bin/sh\necho 'region:' \"$REGION\"\n",
+        })
+        self.assertEqual(missing_vars(scan(d)), set())
+
     def test_shell_patterns_not_applied_to_other_languages(self):
         # $name in PHP is an ordinary variable, not an env lookup.
         d = make({
