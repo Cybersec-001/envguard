@@ -100,6 +100,9 @@ class Report:
 
 
 _SHELL_SINGLE_QUOTED_RE = re.compile(r"'[^']*'")
+_SHELL_ASSIGN_RE = re.compile(
+    r"^\s*(?:(?:local|readonly|declare)\s+)?(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=")
+_SHELL_FOR_RE = re.compile(r"\bfor\s+([A-Za-z_][A-Za-z0-9_]*)\s+in\b")
 _SHELL_COMMENT_RE = re.compile(r"(?:^|\s)#.*$")
 _JS_DESTRUCTURE_RE = re.compile(
     r"""(?:const|let|var)\s*\{([^}]*)\}\s*=\s*(?:process\.env|import\.meta\.env)""")
@@ -112,6 +115,21 @@ def _shell_code(line: str) -> str:
     written inside them is not a read of that variable.
     """
     return _SHELL_COMMENT_RE.sub("", _SHELL_SINGLE_QUOTED_RE.sub("''", line))
+
+
+def _shell_local_names(text: str) -> set:
+    """Names the script sets itself, so they are not read from the environment.
+
+    `for f in *.log` and `path=$HOME/logs` define their variables inside the
+    script; flagging those as undeclared env vars is noise.
+    """
+    names = set()
+    for line in text.splitlines():
+        for pat in (_SHELL_ASSIGN_RE, _SHELL_FOR_RE):
+            m = pat.search(_shell_code(line))
+            if m:
+                names.add(m.group(1))
+    return names
 
 
 def _js_destructured_env_names(line: str) -> list:
@@ -260,6 +278,7 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
             continue
         report.files_scanned += 1
         is_template = name in (".env.example", ".env.sample", ".env.template")
+        shell_locals = _shell_local_names(text) if path.suffix == ".sh" else set()
 
         for lineno, line in enumerate(text.splitlines(), 1):
             if path.suffix in CODE_EXT:
@@ -272,7 +291,7 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
                     for pat in SHELL_USAGE_PATTERNS:
                         for m in pat.finditer(_shell_code(line)):
                             var = m.group(1)
-                            if var not in ignore:
+                            if var not in ignore and var not in shell_locals:
                                 report.used_vars.setdefault(var, (rel, lineno))
                 if path.suffix in JS_EXT:
                     for var in _js_destructured_env_names(line):
