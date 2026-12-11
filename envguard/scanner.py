@@ -309,7 +309,7 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
                         var = m.group(1)
                         if var not in ignore:
                             report.used_vars.setdefault(var, (rel, lineno))
-            if check_secrets and not is_template and name != "envguard.py":
+            if check_secrets and not is_template:
                 _scan_secrets(rel, lineno, line, report)
 
     for var, (rel, lineno) in sorted(report.used_vars.items()):
