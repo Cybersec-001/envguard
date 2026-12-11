@@ -15,6 +15,7 @@ CODE_EXT = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".go", ".rb",
             ".php", ".java", ".kt", ".rs", ".sh", ".c", ".h", ".cpp", ".hpp", ".cs",
             ".ex", ".exs", ".swift", ".dart"}
 JS_EXT = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
+CONFIG_EXT = {".yml", ".yaml"}
 MAX_FILE_BYTES = 1_000_000
 ENV_TEMPLATES = (".env.example", ".env.sample", ".env.template")
 
@@ -49,6 +50,11 @@ SHELL_USAGE_PATTERNS = [
     re.compile(r"""\$\{([A-Za-z_][A-Za-z0-9_]*)[^}]*\}"""),
     re.compile(r"""\$([A-Za-z_][A-Za-z0-9_]*)"""),
     re.compile(r"""\bprintenv\s+([A-Za-z_][A-Za-z0-9_]*)"""),
+]
+# ${VAR} references in compose files, CI config and other YAML. Compose is the
+# usual place an env var is read outside code, so those names count as used.
+CONFIG_USAGE_PATTERNS = [
+    re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)[^}]*\}"),
 ]
 # Variables every runtime provides; never worth declaring.
 BUILTIN_VARS = {"PATH", "HOME", "USER", "PWD", "SHELL", "LANG", "TERM", "TMPDIR",
@@ -295,6 +301,12 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
                                 report.used_vars.setdefault(var, (rel, lineno))
                 if path.suffix in JS_EXT:
                     for var in _js_destructured_env_names(line):
+                        if var not in ignore:
+                            report.used_vars.setdefault(var, (rel, lineno))
+            elif path.suffix in CONFIG_EXT:
+                for pat in CONFIG_USAGE_PATTERNS:
+                    for m in pat.finditer(line):
+                        var = m.group(1)
                         if var not in ignore:
                             report.used_vars.setdefault(var, (rel, lineno))
             if check_secrets and not is_template and name != "envguard.py":
