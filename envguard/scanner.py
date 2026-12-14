@@ -95,6 +95,7 @@ class Report:
     used_vars: dict = field(default_factory=dict)      # name -> first (file, line)
     declared_vars: set = field(default_factory=set)
     files_scanned: int = 0
+    skipped_large: int = 0                              # files over MAX_FILE_BYTES, not read
 
     @property
     def errors(self) -> int:
@@ -278,6 +279,8 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
 
         try:
             if path.stat().st_size > MAX_FILE_BYTES:
+                # Too big to read: say so instead of letting it pass unmentioned.
+                report.skipped_large += 1
                 continue
             text = path.read_text(encoding="utf-8", errors="strict")
         except (UnicodeDecodeError, OSError):
