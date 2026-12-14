@@ -55,6 +55,7 @@ def main(argv=None) -> int:
     if args.json:
         print(json.dumps({
             "files_scanned": report.files_scanned,
+            "skipped_large": report.skipped_large,
             "errors": report.errors, "warnings": report.warnings,
             "findings": [f.to_dict() for f in report.findings]}, indent=2))
     else:
@@ -62,7 +63,9 @@ def main(argv=None) -> int:
             loc = f"{f.file}:{f.line}" if f.line else f.file
             tag = "ERROR" if f.severity == "error" else "WARN "
             print(f"{tag} [{f.kind}] {loc}  {f.message}")
-        print(f"\n{report.files_scanned} files scanned, "
+        skipped = (f", {report.skipped_large} file(s) too large to scan"
+                   if report.skipped_large else "")
+        print(f"\n{report.files_scanned} files scanned{skipped}, "
               f"{report.errors} error(s), {report.warnings} warning(s)")
     if report.errors or (args.strict and report.warnings):
         return 1
