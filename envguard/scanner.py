@@ -119,9 +119,27 @@ def _shell_code(line: str) -> str:
     """The part of a shell line where $VAR actually expands.
 
     Single-quoted text and comments are literal to the shell, so a name
-    written inside them is not a read of that variable.
+    written inside them is not a read of that variable. Double quotes do
+    expand, so their contents stay, but a '#' inside them is not a comment.
     """
-    return _SHELL_COMMENT_RE.sub("", _SHELL_SINGLE_QUOTED_RE.sub("''", line))
+    out = []
+    quote = None
+    for index, char in enumerate(line):
+        if quote == "'":
+            if char == "'":
+                quote = None
+                out.append(char)
+            else:
+                out.append(" ")
+            continue
+        if char in "\"'":
+            quote = None if quote == char else char
+            out.append(char)
+            continue
+        if quote is None and char == "#" and (index == 0 or line[index - 1] in " \t;"):
+            break
+        out.append(char)
+    return "".join(out)
 
 
 def _shell_local_names(text: str) -> set:
