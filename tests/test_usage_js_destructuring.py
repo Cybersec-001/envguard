@@ -66,5 +66,26 @@ class JsEnvDestructuringTests(unittest.TestCase):
         self.assertEqual(missing_vars(scan(d)), set())
 
 
+class SingleFileComponentTests(unittest.TestCase):
+    """Vite/Astro components read env vars too; their files are code."""
+
+    def test_vue_and_svelte_import_meta_env_counts(self):
+        d = make({
+            ".env.example": "VITE_API_URL=\nVITE_WS_URL=\n",
+            "src/App.vue": '<script setup>\nconst api = import.meta.env.VITE_API_URL\n</script>\n',
+            "src/Panel.svelte": '<script>\nconst ws = import.meta.env.VITE_WS_URL\n</script>\n',
+        })
+        report = scan(d)
+        self.assertEqual(unused_vars(report), set())
+
+    def test_astro_process_env_counts(self):
+        d = make({
+            ".env.example": "PUBLIC_SITE=\n",
+            "src/pages/index.astro": '---\nconst site = process.env.PUBLIC_SITE\n---\n',
+        })
+        report = scan(d)
+        self.assertEqual(unused_vars(report), set())
+
+
 if __name__ == "__main__":
     unittest.main()
