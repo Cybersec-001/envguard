@@ -27,5 +27,37 @@ class SecretScanningTests(unittest.TestCase):
         self.assertEqual([f for f in scan(d).findings if f.kind == "secret"], [])
 
 
+class ModernTokenTests(unittest.TestCase):
+    """Token formats issued by services that envguard did not recognise."""
+
+    CASES = {
+        "npm token": "//registry.npmjs.org/:_authToken=npm_" + "a1B2c3D4e5f6" * 3,
+        "SendGrid API key": 'SENDGRID = "SG.' + "Ab1_" * 5 + "Ab." + "Cd2-" * 10 + "Cd2" + '"',
+        "Anthropic API key": 'ANTHROPIC = "sk-ant-api03-' + "Q7x_" * 12 + '"',
+        "OpenAI project key": 'OPENAI = "sk-proj-' + "T9z_" * 14 + '"',
+        "Telegram bot token": 'BOT = "5123456789:AA' + "Hk3_" * 8 + 'H"',
+    }
+
+    def test_modern_tokens_are_reported(self):
+        for label, line in self.CASES.items():
+            with self.subTest(label=label):
+                d = make({"app.py": line + chr(10)})
+                secrets = [f for f in scan(d).findings if f.kind == "secret"]
+                self.assertEqual(len(secrets), 1, line)
+                self.assertIn(label, secrets[0].message)
+
+    def test_lookalikes_are_not_reported(self):
+        # Wrong length or wrong shape: these are not live credentials.
+        lines = [
+            'a = "npm_short"',
+            'b = "SG.not-a-sendgrid-key"',
+            'c = "sk-ant-tooshort"',
+            'd = "1234:AAtoo-short"',
+            'e = "sk-proj-placeholder"',
+        ]
+        d = make({"app.py": chr(10).join(lines) + chr(10), ".env.example": "NPM_TOKEN=" + chr(10)})
+        self.assertEqual([f for f in scan(d).findings if f.kind == "secret"], [])
+
+
 if __name__ == "__main__":
     unittest.main()
