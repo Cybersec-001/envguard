@@ -11,10 +11,11 @@ from pathlib import Path
 
 SKIP_DIRS = {".git", "node_modules", "venv", ".venv", "__pycache__", "dist",
              "build", ".next", ".idea", ".vscode", "target", ".tox", ".mypy_cache"}
-CODE_EXT = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".go", ".rb",
+CODE_EXT = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte",
+            ".astro", ".go", ".rb",
             ".php", ".java", ".kt", ".rs", ".sh", ".c", ".h", ".cpp", ".hpp", ".cs",
             ".ex", ".exs", ".swift", ".dart"}
-JS_EXT = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"}
+JS_EXT = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro"}
 CONFIG_EXT = {".yml", ".yaml"}
 MAX_FILE_BYTES = 1_000_000
 ENV_TEMPLATES = (".env.example", ".env.sample", ".env.template")
