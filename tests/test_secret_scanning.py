@@ -36,6 +36,11 @@ class ModernTokenTests(unittest.TestCase):
         "Anthropic API key": 'ANTHROPIC = "sk-ant-api03-' + "Q7x_" * 12 + '"',
         "OpenAI project key": 'OPENAI = "sk-proj-' + "T9z_" * 14 + '"',
         "Telegram bot token": 'BOT = "5123456789:AA' + "Hk3_" * 8 + 'H"',
+        "GitLab personal access token": 'GITLAB = "glpat-' + "aB3dE5gH7jK9mN2pQ4sT" + '"',
+        "Hugging Face token": 'HF = "hf_' + "aB3dE5gH7jK9mN2pQ4sT6vW8xY0zA2cD4e" + '"',
+        "Shopify access token": 'SHOPIFY = "shpat_' + "0123456789abcdef" * 2 + '"',
+        "DigitalOcean token": 'DO = "dop_v1_' + "0123456789abcdef" * 4 + '"',
+        "Twilio API key": 'TWILIO = "SK' + "0123456789abcdef" * 2 + '"',
     }
 
     def test_modern_tokens_are_reported(self):
@@ -54,6 +59,11 @@ class ModernTokenTests(unittest.TestCase):
             'c = "sk-ant-tooshort"',
             'd = "1234:AAtoo-short"',
             'e = "sk-proj-placeholder"',
+            'f = "glpat-short"',
+            'g = "hf_tooshort"',
+            'h = "shpat_notahexvalue"',
+            'i = "dop_v1_short"',
+            'j = "SKnothex"',
         ]
         d = make({"app.py": chr(10).join(lines) + chr(10), ".env.example": "NPM_TOKEN=" + chr(10)})
         self.assertEqual([f for f in scan(d).findings if f.kind == "secret"], [])
