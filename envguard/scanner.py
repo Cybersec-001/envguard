@@ -369,10 +369,14 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
 
 
 def _scan_secrets(rel: str, lineno: int, line: str, report: Report) -> None:
+    """Report every known format on the line, then stop before the entropy guess."""
+    matched = False
     for label, pat in SECRET_PATTERNS.items():
         if pat.search(line):
             report.findings.append(Finding("secret", "error", f"Possible {label}", rel, lineno))
-            return
+            matched = True
+    if matched:
+        return
     m = ASSIGN_RE.search(line)
     if m and not PLACEHOLDER_RE.search(m.group(2)) and shannon_entropy(m.group(2)) >= 3.0:
         report.findings.append(Finding(
