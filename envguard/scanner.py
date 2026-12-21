@@ -75,6 +75,11 @@ SECRET_PATTERNS = {
     "Anthropic API key": re.compile(r"\bsk-ant-[A-Za-z0-9_-]{32,}\b"),
     "OpenAI project key": re.compile(r"\bsk-(?:proj|svcacct)-[A-Za-z0-9_-]{32,}\b"),
     "Telegram bot token": re.compile(r"\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b"),
+    "GitLab personal access token": re.compile(r"\bglpat-[A-Za-z0-9_-]{20}\b"),
+    "Hugging Face token": re.compile(r"\bhf_[A-Za-z0-9]{34}\b"),
+    "Shopify access token": re.compile(r"\bshp(?:at|ca|pa|ss)_[0-9a-f]{32}\b"),
+    "DigitalOcean token": re.compile(r"\bdop_v1_[0-9a-f]{64}\b"),
+    "Twilio API key": re.compile(r"\bSK[0-9a-f]{32}\b"),
 }
 ASSIGN_RE = re.compile(
     r"""(?i)\b([A-Za-z0-9_]*(?:secret|password|passwd|token|api[_-]?key|private[_-]?key)[A-Za-z0-9_]*)\b\s*[:=]\s*['"]([^'"\s]{12,})['"]""")
