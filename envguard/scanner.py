@@ -183,6 +183,24 @@ def _js_destructured_env_names(line: str) -> list:
     return names
 
 
+def _declared_lines(path: Path) -> dict:
+    """Line number of each key's first declaration, for pointing at it in a finding."""
+    lines = {}
+    for lineno, raw in enumerate(
+            path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[7:].strip()
+        if "=" not in line:
+            continue
+        key = line.split("=", 1)[0].strip()
+        if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+            lines.setdefault(key, lineno)
+    return lines
+
+
 def parse_env_file_full(path: Path) -> tuple:
     """Parse KEY=VALUE lines; returns (mapping, duplicate keys).
 
@@ -363,10 +381,12 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
                 "missing", "error",
                 f"{var} is used in code but not declared in {example_name}", rel, lineno))
     if example.is_file():
+        declared_lines = _declared_lines(example)
         for var in sorted(report.declared_vars - set(report.used_vars) - ignore):
             report.findings.append(Finding(
                 "unused", "warning",
-                f"{var} is declared in {example_name} but never read in code", example_name))
+                f"{var} is declared in {example_name} but never read in code",
+                example_name, declared_lines.get(var, 0)))
     elif report.used_vars:
         report.findings.append(Finding(
             "missing", "warning",
