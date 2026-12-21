@@ -256,6 +256,13 @@ def git_tracked_files(root: Path):
     return {p for p in out.decode("utf-8", errors="replace").split("\0") if p}
 
 
+def is_dockerfile(name: str) -> bool:
+    """Dockerfile, Dockerfile.dev, Containerfile, app.dockerfile - all read env vars too."""
+    return (name in ("Dockerfile", "Containerfile")
+            or name.startswith(("Dockerfile.", "Containerfile."))
+            or name.endswith(".dockerfile"))
+
+
 def is_env_file(name: str) -> bool:
     return name == ".env" or (name.startswith(".env.") and name not in ENV_TEMPLATES)
 
@@ -335,7 +342,7 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
                     for var in _js_destructured_env_names(line):
                         if var not in ignore:
                             report.used_vars.setdefault(var, (rel, lineno))
-            elif path.suffix in CONFIG_EXT:
+            elif path.suffix in CONFIG_EXT or is_dockerfile(name):
                 for pat in CONFIG_USAGE_PATTERNS:
                     for m in pat.finditer(line):
                         var = m.group(1)
