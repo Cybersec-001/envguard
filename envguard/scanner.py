@@ -284,6 +284,12 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
     tracked = git_tracked_files(root) or set()
 
     example = root / example_name
+    if not example.is_file():
+        # A project may ship .env.sample or .env.template instead; read whichever exists.
+        for candidate in ENV_TEMPLATES:
+            if (root / candidate).is_file():
+                example, example_name = root / candidate, candidate
+                break
     if example.is_file():
         declared, duplicate_keys = parse_env_file_full(example)
         report.declared_vars = set(declared)
