@@ -50,13 +50,17 @@ def main(argv=None) -> int:
         print(f"Wrote {target} with {len(set(report.used_vars) | report.declared_vars)} variables")
         return 0
 
-    report = scan(root, args.example, check_secrets=not args.no_secrets, ignore_vars=args.ignore,
+    ignore_vars = [name.strip() for entry in args.ignore for name in entry.split(",") if name.strip()]
+    report = scan(root, args.example, check_secrets=not args.no_secrets, ignore_vars=ignore_vars,
                   exclude=args.exclude)
     if args.json:
         print(json.dumps({
             "files_scanned": report.files_scanned,
             "skipped_large": report.skipped_large,
             "errors": report.errors, "warnings": report.warnings,
+            "example": args.example,
+            "used_vars": len(report.used_vars),
+            "declared_vars": len(report.declared_vars),
             "findings": [f.to_dict() for f in report.findings]}, indent=2))
     else:
         for f in report.findings:
