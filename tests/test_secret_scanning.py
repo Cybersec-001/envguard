@@ -69,5 +69,21 @@ class ModernTokenTests(unittest.TestCase):
         self.assertEqual([f for f in scan(d).findings if f.kind == "secret"], [])
 
 
+class MultipleSecretsOnOneLineTests(unittest.TestCase):
+    def test_each_format_on_the_line_is_reported(self):
+        line = 'AWS_KEY = "AKIAIOSFODNN7EXAMPLE"; GH = "ghp_' + "a1B2c3D4e5" * 4 + '"' + chr(10)
+        d = make({"app.py": line})
+        messages = [f.message for f in scan(d).findings if f.kind == "secret"]
+        self.assertEqual(len(messages), 2)
+        self.assertTrue(any("AWS access key" in m for m in messages))
+        self.assertTrue(any("GitHub token" in m for m in messages))
+
+    def test_a_named_assignment_is_not_double_reported(self):
+        # the pattern already identifies it; the entropy heuristic must not add a second finding
+        d = make({"app.py": 'password = "AKIAIOSFODNN7EXAMPLE"' + chr(10)})
+        secrets = [f for f in scan(d).findings if f.kind == "secret"]
+        self.assertEqual(len(secrets), 1)
+
+
 if __name__ == "__main__":
     unittest.main()
