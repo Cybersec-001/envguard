@@ -59,6 +59,7 @@ def main(argv=None) -> int:
             "skipped_large": report.skipped_large,
             "skipped_unreadable": report.skipped_unreadable,
             "errors": report.errors, "warnings": report.warnings,
+            "version": __version__,
             "example": args.example,
             "used_vars": len(report.used_vars),
             "declared_vars": len(report.declared_vars),
