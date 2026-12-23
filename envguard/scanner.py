@@ -340,6 +340,12 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
                for e in exclude):
             continue
 
+        # A path git already ignores is not going to be committed, so its
+        # contents are not a leak and its reads are not part of the project.
+        # .env files still get their tracked/ignored check below.
+        if not is_env_file(name) and gitignore and is_ignored(rel, gitignore):
+            continue
+
         # real .env files must not be tracked, and should be git-ignored
         if is_env_file(name):
             if rel in tracked:
