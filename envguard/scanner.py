@@ -302,8 +302,9 @@ def is_env_file(name: str) -> bool:
 
 def iter_files(root: Path):
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
-        for fn in filenames:
+        # Sorted so the same tree gives the same report on every machine.
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        for fn in sorted(filenames):
             yield Path(dirpath) / fn
 
 
