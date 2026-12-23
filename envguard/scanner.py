@@ -241,23 +241,37 @@ def shannon_entropy(s: str) -> float:
 
 
 def load_gitignore(root: Path) -> list:
+    """Patterns from .gitignore in file order, as (pattern, negated) pairs.
+
+    Order matters: git lets a later `!pattern` re-include something an earlier
+    line excluded, so the negation is kept rather than dropped.
+    """
     gi = root / ".gitignore"
     if not gi.is_file():
         return []
     pats = []
     for line in gi.read_text(encoding="utf-8", errors="ignore").splitlines():
         line = line.strip()
-        if line and not line.startswith("#") and not line.startswith("!"):
-            pats.append(line.rstrip("/").lstrip("/"))
+        if not line or line.startswith("#"):
+            continue
+        negated = line.startswith("!")
+        if negated:
+            line = line[1:].strip()
+            if not line:
+                continue
+        pats.append((line.rstrip("/").lstrip("/"), negated))
     return pats
 
 
 def is_ignored(rel: str, patterns: list) -> bool:
+    """The last matching pattern wins, as it does for git itself."""
     name = os.path.basename(rel)
-    for p in patterns:
+    ignored = False
+    for pattern in patterns:
+        p, negated = pattern if isinstance(pattern, tuple) else (pattern, False)
         if fnmatch.fnmatch(name, p) or fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(rel, p + "/*"):
-            return True
-    return False
+            ignored = not negated
+    return ignored
 
 
 def git_tracked_files(root: Path):
