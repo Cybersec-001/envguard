@@ -435,5 +435,9 @@ def _scan_secrets(rel: str, lineno: int, line: str, report: Report) -> None:
 
 
 def render_example(report: Report) -> str:
-    names = sorted(set(report.used_vars) | report.declared_vars)
-    return "\n".join(f"{n}=" for n in names) + ("\n" if names else "")
+    """The .env.example body: a short header, then every variable with an empty value."""
+    names = sorted(set(report.used_vars) | set(report.declared_vars))
+    header = "# Variables this project reads. Fill them in your own .env file; never commit that file."
+    if not names:
+        return header + "\n"
+    return header + "\n" + "\n".join(f"{n}=" for n in names) + "\n"
