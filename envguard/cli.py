@@ -57,6 +57,7 @@ def main(argv=None) -> int:
         print(json.dumps({
             "files_scanned": report.files_scanned,
             "skipped_large": report.skipped_large,
+            "skipped_unreadable": report.skipped_unreadable,
             "errors": report.errors, "warnings": report.warnings,
             "example": args.example,
             "used_vars": len(report.used_vars),
@@ -69,6 +70,8 @@ def main(argv=None) -> int:
             print(f"{tag} [{f.kind}] {loc}  {f.message}")
         skipped = (f", {report.skipped_large} file(s) too large to scan"
                    if report.skipped_large else "")
+        if report.skipped_unreadable:
+            skipped += f", {report.skipped_unreadable} file(s) could not be read"
         print(f"\n{report.files_scanned} files scanned{skipped}, "
               f"{report.errors} error(s), {report.warnings} warning(s)")
     if report.errors or (args.strict and report.warnings):
