@@ -51,3 +51,12 @@ class IgnoreListTests(unittest.TestCase):
         code, out = run(["check", str(d), "--ignore", "B", "--ignore", "C, D"])
         self.assertEqual(code, 0)
         self.assertIn("0 warning(s)", out)
+
+
+class VersionFieldTests(unittest.TestCase):
+    def test_the_json_summary_names_the_version(self):
+        d = make({".env.example": "PORT=1\n", "app.py": 'import os\nos.getenv("PORT")\n'})
+        code, out = run(["check", str(d), "--json"])
+        payload = json.loads(out)
+        from envguard import __version__
+        self.assertEqual(payload["version"], __version__)
