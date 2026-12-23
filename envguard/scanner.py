@@ -107,6 +107,7 @@ class Report:
     declared_vars: set = field(default_factory=set)
     files_scanned: int = 0
     skipped_large: int = 0                              # files over MAX_FILE_BYTES, not read
+    skipped_unreadable: int = 0                         # files that could not be decoded or opened
 
     @property
     def errors(self) -> int:
@@ -358,6 +359,8 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
                 continue
             text = path.read_text(encoding="utf-8", errors="strict")
         except (UnicodeDecodeError, OSError):
+            # Not text we can read: say so instead of letting it pass unmentioned.
+            report.skipped_unreadable += 1
             continue
         report.files_scanned += 1
         is_template = name in (".env.example", ".env.sample", ".env.template")
