@@ -108,6 +108,7 @@ class Report:
     files_scanned: int = 0
     skipped_large: int = 0                              # files over MAX_FILE_BYTES, not read
     skipped_unreadable: int = 0                         # files that could not be decoded or opened
+    template: str = ""                                  # the file whose variables count as declared
 
     @property
     def errors(self) -> int:
@@ -302,9 +303,8 @@ def is_env_file(name: str) -> bool:
 
 def iter_files(root: Path):
     for dirpath, dirnames, filenames in os.walk(root):
-        # Sorted so the same tree gives the same report on every machine.
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
-        for fn in sorted(filenames):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for fn in filenames:
             yield Path(dirpath) / fn
 
 
@@ -399,6 +399,7 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
                 "missing", "error",
                 f"{var} is used in code but not declared in {example_name}", rel, lineno))
     if example.is_file():
+        report.template = example_name
         declared_lines = _declared_lines(example)
         for var in sorted(report.declared_vars - set(report.used_vars) - ignore):
             report.findings.append(Finding(
