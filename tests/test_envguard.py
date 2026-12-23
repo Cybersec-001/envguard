@@ -213,7 +213,9 @@ class CliTests(unittest.TestCase):
     def test_init_creates_and_refuses_overwrite(self):
         d = make({"a.py": "os.getenv('B_VAR'); os.getenv('A_VAR')"})
         self.assertEqual(main(["init", str(d)]), 0)
-        self.assertEqual((d / ".env.example").read_text(), "A_VAR=\nB_VAR=\n")
+        body = (d / ".env.example").read_text()
+        self.assertTrue(body.startswith("# Variables this project reads"))
+        self.assertTrue(body.endswith("A_VAR=\nB_VAR=\n"))
         self.assertEqual(main(["init", str(d)]), 2)
         self.assertEqual(main(["init", str(d), "--force"]), 0)
 
