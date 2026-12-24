@@ -60,3 +60,14 @@ class VersionFieldTests(unittest.TestCase):
         payload = json.loads(out)
         from envguard import __version__
         self.assertEqual(payload["version"], __version__)
+
+
+class TemplateFieldTests(unittest.TestCase):
+    def test_the_json_summary_names_the_template_it_read(self):
+        # A project shipping .env.sample instead of .env.example: the summary
+        # has to say which file the declared variables came from.
+        d = make({".env.sample": "PORT=1\n", "app.py": 'import os\nos.getenv("PORT")\n'})
+        code, out = run(["check", str(d), "--json"])
+        payload = json.loads(out)
+        self.assertEqual(payload["template"], ".env.sample")
+        self.assertEqual(payload["example"], ".env.example")
