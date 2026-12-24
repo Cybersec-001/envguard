@@ -61,6 +61,7 @@ def main(argv=None) -> int:
             "errors": report.errors, "warnings": report.warnings,
             "version": __version__,
             "example": args.example,
+            "template": report.template,
             "used_vars": len(report.used_vars),
             "declared_vars": len(report.declared_vars),
             "findings": [f.to_dict() for f in report.findings]}, indent=2))
