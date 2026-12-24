@@ -302,9 +302,14 @@ def is_env_file(name: str) -> bool:
 
 
 def iter_files(root: Path):
+    """Every file under root, in path order.
+
+    os.walk yields directory order, which differs between filesystems, so the
+    names are sorted here: the same tree has to give the same report anywhere.
+    """
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
-        for fn in filenames:
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        for fn in sorted(filenames):
             yield Path(dirpath) / fn
 
 
