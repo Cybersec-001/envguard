@@ -32,3 +32,13 @@ class ReportOrderTests(unittest.TestCase):
         first = [(f.kind, f.file, f.line) for f in scan(d).findings]
         second = [(f.kind, f.file, f.line) for f in scan(d).findings]
         self.assertEqual(first, second)
+
+    def test_findings_about_different_files_come_out_in_path_order(self):
+        # The walk hands files back in directory order, which differs between
+        # filesystems, so findings about separate files must be sorted by path.
+        d = make({".env.example": "X=1\n",
+                  "zebra.py": 'KEY = "AKIAABCDEFGHIJKLMNOP"\n',
+                  "alpha.py": 'KEY = "AKIAABCDEFGHIJKLMNOP"\n',
+                  "mango.py": 'KEY = "AKIAABCDEFGHIJKLMNOP"\n'})
+        files = [f.file for f in scan(d).findings if f.kind == "secret"]
+        self.assertEqual(files, ["alpha.py", "mango.py", "zebra.py"])
