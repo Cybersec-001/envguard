@@ -81,6 +81,11 @@ SECRET_PATTERNS = {
     "DigitalOcean token": re.compile(r"\bdop_v1_[0-9a-f]{64}\b"),
     "Twilio API key": re.compile(r"\bSK[0-9a-f]{32}\b"),
 }
+# A URL with a password in it: postgres://user:secret@host/db and friends. The
+# variable name is often just DATABASE_URL, which the assignment heuristic below
+# does not treat as a secret, so the shape of the value has to be checked.
+CREDENTIAL_URL_RE = re.compile(
+    r"""[a-zA-Z][a-zA-Z0-9+.\-]*://[^\s:/@'"]*:([^\s@'"]{8,})@""")
 ASSIGN_RE = re.compile(
     r"""(?i)\b([A-Za-z0-9_]*(?:secret|password|passwd|token|api[_-]?key|private[_-]?key)[A-Za-z0-9_]*)\b\s*[:=]\s*['"]([^'"\s]{12,})['"]""")
 PLACEHOLDER_RE = re.compile(
@@ -431,6 +436,13 @@ def _scan_secrets(rel: str, lineno: int, line: str, report: Report) -> None:
         if pat.search(line):
             report.findings.append(Finding("secret", "error", f"Possible {label}", rel, lineno))
             matched = True
+    if matched:
+        return
+    m = CREDENTIAL_URL_RE.search(line)
+    if m and not PLACEHOLDER_RE.search(m.group(1)):
+        report.findings.append(Finding(
+            "secret", "error", "Password embedded in a connection string", rel, lineno))
+        matched = True
     if matched:
         return
     m = ASSIGN_RE.search(line)
