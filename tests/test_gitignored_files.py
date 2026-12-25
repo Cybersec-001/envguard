@@ -36,3 +36,12 @@ class GitignoredFileTests(unittest.TestCase):
         d = make({".gitignore": ".env\n", ".env": "TOKEN=abc\n", ".env.example": ""})
         kinds = [f.kind for f in scan(d).findings]
         self.assertNotIn("gitignore", kinds)
+
+    def test_a_nested_gitignore_covers_its_own_directory(self):
+        # git reads the .gitignore in each directory, so sub/.gitignore decides
+        # about sub/.env. Only the root file used to be read, which turned a
+        # properly ignored file into a false "not git-ignored" error.
+        d = make({".gitignore": "node_modules/\n", "sub/.gitignore": ".env\n",
+                  "sub/.env": "TOKEN=abc\n", ".env.example": ""})
+        kinds = [f.kind for f in scan(d).findings]
+        self.assertNotIn("gitignore", kinds)
