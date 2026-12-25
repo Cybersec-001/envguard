@@ -41,6 +41,10 @@ class ModernTokenTests(unittest.TestCase):
         "Shopify access token": 'SHOPIFY = "shpat_' + "0123456789abcdef" * 2 + '"',
         "DigitalOcean token": 'DO = "dop_v1_' + "0123456789abcdef" * 4 + '"',
         "Twilio API key": 'TWILIO = "SK' + "0123456789abcdef" * 2 + '"',
+        "Discord bot token": 'DISCORD = "M' + "a1B2c3D4e5f6g7H8i9J0k1L" + ".Ab1Cd2." + "x" * 27 + '"',
+        "Resend API key": 'RESEND = "re_' + "a1B2c3D4e5f6g7H8i9J0k1L2m" + '"',
+        "Azure storage account key": ('CONN = "DefaultEndpointsProtocol=https;AccountName=acct;'
+                                      'AccountKey=' + "aB3dE5gH7jK9mN2pQ4sT6vW8xY0zA2cD4eF6gH8j" + '=;"'),
     }
 
     def test_modern_tokens_are_reported(self):
@@ -58,6 +62,8 @@ class ModernTokenTests(unittest.TestCase):
             'b = "SG.not-a-sendgrid-key"',
             'c = "sk-ant-tooshort"',
             'd = "1234:AAtoo-short"',
+            'e = "re_tooshort"',
+            'f = "Mabc.def.ghi"',
             'e = "sk-proj-placeholder"',
             'f = "glpat-short"',
             'g = "hf_tooshort"',
