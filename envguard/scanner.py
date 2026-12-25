@@ -80,6 +80,8 @@ SECRET_PATTERNS = {
     "Shopify access token": re.compile(r"\bshp(?:at|ca|pa|ss)_[0-9a-f]{32}\b"),
     "DigitalOcean token": re.compile(r"\bdop_v1_[0-9a-f]{64}\b"),
     "Twilio API key": re.compile(r"\bSK[0-9a-f]{32}\b"),
+    "Discord bot token": re.compile(r"\b[MN][A-Za-z0-9]{23}\.[\w-]{6}\.[\w-]{27}\b"),
+    "Resend API key": re.compile(r"\bre_[A-Za-z0-9_]{20,}\b"),
 }
 # A URL with a password in it: postgres://user:secret@host/db and friends. The
 # variable name is often just DATABASE_URL, which the assignment heuristic below
