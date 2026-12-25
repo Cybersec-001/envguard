@@ -82,6 +82,7 @@ SECRET_PATTERNS = {
     "Twilio API key": re.compile(r"\bSK[0-9a-f]{32}\b"),
     "Discord bot token": re.compile(r"\b[MN][A-Za-z0-9]{23}\.[\w-]{6}\.[\w-]{27}\b"),
     "Resend API key": re.compile(r"\bre_[A-Za-z0-9_]{20,}\b"),
+    "Azure storage account key": re.compile(r"\bAccountKey=[A-Za-z0-9+/]{40,}={0,2}"),
 }
 # A URL with a password in it: postgres://user:secret@host/db and friends. The
 # variable name is often just DATABASE_URL, which the assignment heuristic below
