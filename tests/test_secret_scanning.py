@@ -87,3 +87,24 @@ class MultipleSecretsOnOneLineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConnectionStringTests(unittest.TestCase):
+    """A password inside a URL: the variable name is usually just DATABASE_URL."""
+
+    def test_a_password_in_a_url_is_reported(self):
+        d = make({".env.example": "", "db.py":
+                  'DATABASE_URL = "postgres://admin:hunter2pass@db.local:5432/app"' + chr(10)})
+        secrets = [f for f in scan(d).findings if f.kind == "secret"]
+        self.assertEqual(len(secrets), 1)
+        self.assertIn("connection string", secrets[0].message)
+
+    def test_a_placeholder_password_is_not_reported(self):
+        d = make({".env.example": "", "db.py":
+                  'DATABASE_URL = "postgres://user:${DB_PASS}@db.local/app"' + chr(10)})
+        self.assertEqual([f for f in scan(d).findings if f.kind == "secret"], [])
+
+    def test_a_url_without_credentials_is_not_reported(self):
+        d = make({".env.example": "", "api.py":
+                  'BASE = "https://api.example.com/v1/items"' + chr(10)})
+        self.assertEqual([f for f in scan(d).findings if f.kind == "secret"], [])
