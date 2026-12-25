@@ -248,35 +248,53 @@ def shannon_entropy(s: str) -> float:
 
 
 def load_gitignore(root: Path) -> list:
-    """Patterns from .gitignore in file order, as (pattern, negated) pairs.
+    """Patterns from every .gitignore under root, as (base, pattern, negated).
 
-    Order matters: git lets a later `!pattern` re-include something an earlier
-    line excluded, so the negation is kept rather than dropped.
+    Git reads the .gitignore in each directory and applies its rules to the
+    paths below that directory, so a nested file counts too. Patterns are kept
+    in file order: git lets a later `!pattern` re-include what an earlier line
+    excluded. The root file comes first, so a deeper file's rules win.
     """
-    gi = root / ".gitignore"
-    if not gi.is_file():
-        return []
     pats = []
-    for line in gi.read_text(encoding="utf-8", errors="ignore").splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        if ".gitignore" not in filenames:
             continue
-        negated = line.startswith("!")
-        if negated:
-            line = line[1:].strip()
-            if not line:
+        base = Path(dirpath).relative_to(root).as_posix()
+        base = "" if base == "." else base + "/"
+        for line in (Path(dirpath) / ".gitignore").read_text(
+                encoding="utf-8", errors="ignore").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
                 continue
-        pats.append((line.rstrip("/").lstrip("/"), negated))
+            negated = line.startswith("!")
+            if negated:
+                line = line[1:].strip()
+                if not line:
+                    continue
+            pats.append((base, line.rstrip("/").lstrip("/"), negated))
     return pats
 
 
 def is_ignored(rel: str, patterns: list) -> bool:
-    """The last matching pattern wins, as it does for git itself."""
-    name = os.path.basename(rel)
+    """The last matching pattern wins, as it does for git itself.
+
+    Each pattern is applied to the path relative to the directory that owns the
+    .gitignore it came from. A bare (pattern, negated) pair still works and is
+    read as if it came from the project root.
+    """
     ignored = False
-    for pattern in patterns:
-        p, negated = pattern if isinstance(pattern, tuple) else (pattern, False)
-        if fnmatch.fnmatch(name, p) or fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(rel, p + "/*"):
+    for entry in patterns:
+        if len(entry) == 3:
+            base, pattern, negated = entry
+        else:
+            base, pattern, negated = "", entry[0], entry[1]
+        if base and not rel.startswith(base):
+            continue
+        local = rel[len(base):] if base else rel
+        name = os.path.basename(local)
+        if (fnmatch.fnmatch(name, pattern) or fnmatch.fnmatch(local, pattern)
+                or fnmatch.fnmatch(local, pattern + "/*")):
             ignored = not negated
     return ignored
 
