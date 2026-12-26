@@ -279,6 +279,19 @@ def load_gitignore(root: Path) -> list:
     return pats
 
 
+def _pattern_matches(local: str, pattern: str) -> bool:
+    """Does this git pattern match the path, or a directory on the way to it?
+
+    A pattern with no slash in it - "scratch" from a "scratch/" line - applies
+    to a directory of that name at any depth, so sub/scratch counts too.
+    """
+    if fnmatch.fnmatch(local, pattern) or fnmatch.fnmatch(local, pattern + "/*"):
+        return True
+    if "/" not in pattern:
+        return any(fnmatch.fnmatch(part, pattern) for part in local.split("/")[:-1])
+    return False
+
+
 def is_ignored(rel: str, patterns: list) -> bool:
     """The last matching pattern wins, as it does for git itself.
 
@@ -296,8 +309,7 @@ def is_ignored(rel: str, patterns: list) -> bool:
             continue
         local = rel[len(base):] if base else rel
         name = os.path.basename(local)
-        if (fnmatch.fnmatch(name, pattern) or fnmatch.fnmatch(local, pattern)
-                or fnmatch.fnmatch(local, pattern + "/*")):
+        if fnmatch.fnmatch(name, pattern) or _pattern_matches(local, pattern):
             ignored = not negated
     return ignored
 
