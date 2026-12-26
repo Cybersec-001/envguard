@@ -18,7 +18,7 @@ CODE_EXT = {".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelt
 JS_EXT = {".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".vue", ".svelte", ".astro"}
 CONFIG_EXT = {".yml", ".yaml"}
 MAX_FILE_BYTES = 1_000_000
-ENV_TEMPLATES = (".env.example", ".env.sample", ".env.template")
+ENV_TEMPLATES = (".env.example", ".env.sample", ".env.template", ".env.dist")
 
 # (language-agnostic) patterns that read an environment variable by name
 USAGE_PATTERNS = [
@@ -401,7 +401,7 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
             report.skipped_unreadable += 1
             continue
         report.files_scanned += 1
-        is_template = name in (".env.example", ".env.sample", ".env.template")
+        is_template = name in ENV_TEMPLATES
         shell_locals = _shell_local_names(text) if path.suffix == ".sh" else set()
 
         for lineno, line in enumerate(text.splitlines(), 1):
