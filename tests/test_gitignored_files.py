@@ -45,3 +45,10 @@ class GitignoredFileTests(unittest.TestCase):
                   "sub/.env": "TOKEN=abc\n", ".env.example": ""})
         kinds = [f.kind for f in scan(d).findings]
         self.assertNotIn("gitignore", kinds)
+
+    def test_a_directory_pattern_applies_at_any_depth(self):
+        # "scratch/" ignores a directory of that name anywhere in the tree, so
+        # a secret in sub/scratch cannot ship and must not be reported.
+        d = make({".gitignore": "scratch/\n", ".env.example": "",
+                  "sub/scratch/notes.py": SECRET_LINE})
+        self.assertEqual([f for f in scan(d).findings if f.kind == "secret"], [])
