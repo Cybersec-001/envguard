@@ -39,3 +39,20 @@ class TemplateFallbackTests(unittest.TestCase):
         d = make({".env.example": "ONE=1\n", ".env.sample": "TWO=2\n",
                   "app.py": 'import os\nos.getenv("ONE")\n'})
         self.assertEqual([f.kind for f in scan(d).findings], [])
+
+
+class EnvDistTemplateTests(unittest.TestCase):
+    """A .env.dist file is a committed template, the same as .env.example."""
+
+    def test_a_dist_file_declares_the_variables(self):
+        d = make({".env.dist": "DB_HOST=localhost\n",
+                  "app.py": 'import os\nos.getenv("DB_HOST")\n'})
+        report = scan(d)
+        self.assertEqual([f for f in report.findings if f.kind == "missing"], [])
+        self.assertEqual(report.template, ".env.dist")
+
+    def test_a_dist_file_is_not_treated_as_a_real_env_file(self):
+        # .env.dist is meant to be committed, so asking for it to be ignored
+        # would be wrong.
+        d = make({".gitignore": ".env\n", ".env.dist": "TOKEN=change-me\n"})
+        self.assertNotIn("gitignore", [f.kind for f in scan(d).findings])
