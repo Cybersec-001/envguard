@@ -50,5 +50,22 @@ class ResilienceTests(unittest.TestCase):
                                        "file": "a.py", "line": 3})
 
 
+    def test_a_template_that_cannot_be_read_is_reported_not_raised(self):
+        # A permission problem on the template used to come out as a traceback
+        # from the CLI, which is not something a scanner should do.
+        import os
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            self.skipTest("running as root: file permissions are not enforced")
+        d = make({".env.example": "DB_HOST=x\n", "app.py": 'import os\nos.getenv("DB_HOST")\n'})
+        os.chmod(d / ".env.example", 0o000)
+        try:
+            report = scan(d)
+        finally:
+            os.chmod(d / ".env.example", 0o644)
+        kinds = [f.kind for f in report.findings]
+        self.assertIn("unreadable", kinds)
+        self.assertNotIn("missing", kinds)
+
+
 if __name__ == "__main__":
     unittest.main()
