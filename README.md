@@ -43,7 +43,7 @@ Exit codes: `0` clean, `1` problems found, `2` bad usage.
 | Variable used in code, missing from `.env.example` | error | `os.getenv("REDIS_URL")` |
 | Variable in `.env.example`, never used | warning | `OLD_FLAG=` |
 | `.env` / `.env.*` tracked by Git, or not covered by `.gitignore` | error | `.env` already committed, or missing from `.gitignore` |
-| Known secret formats (AWS, GitHub, GitLab, Slack, Stripe, Google, npm, SendGrid, Anthropic, OpenAI, Hugging Face, Shopify, DigitalOcean, Twilio, Telegram, JWT, private keys) | error | `AKIA...` |
+| Known secret formats (AWS, GitHub, GitLab, Slack, Stripe, Google, npm, SendGrid, Anthropic, OpenAI, Hugging Face, Shopify, DigitalOcean, Twilio, Telegram, Discord, Resend, JWT, private keys, Azure storage keys, passwords inside connection strings) | error | `AKIA...` |
 | Hard-coded high-entropy value in `password` / `token` / `api_key` assignments | error | `API_KEY = "x9Kq..."` |
 | Key declared more than once in `.env.example` | warning | duplicate `DATABASE_URL=` lines |
 | Template cannot be read | error | `.env.example` with no read permission |
