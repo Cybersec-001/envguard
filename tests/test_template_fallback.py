@@ -56,3 +56,15 @@ class EnvDistTemplateTests(unittest.TestCase):
         # would be wrong.
         d = make({".gitignore": ".env\n", ".env.dist": "TOKEN=change-me\n"})
         self.assertNotIn("gitignore", [f.kind for f in scan(d).findings])
+
+
+class ByteOrderMarkTests(unittest.TestCase):
+    def test_a_template_saved_with_a_bom_still_declares_its_first_key(self):
+        # Notepad and friends add a byte-order mark; without utf-8-sig the
+        # first key hides behind it and is reported as undeclared.
+        d = make({})
+        (d / ".env.example").write_bytes("\ufeffDB_HOST=localhost\nAPI_URL=http://x\n".encode("utf-8"))
+        (d / "app.py").write_text('import os\nos.getenv("DB_HOST")\nos.getenv("API_URL")\n', encoding="utf-8")
+        report = scan(d)
+        self.assertEqual([f for f in report.findings if f.kind == "missing"], [])
+        self.assertEqual(sorted(report.declared_vars), ["API_URL", "DB_HOST"])
