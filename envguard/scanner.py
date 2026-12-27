@@ -369,8 +369,17 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
             if (root / candidate).is_file():
                 example, example_name = root / candidate, candidate
                 break
+    template_readable = True
     if example.is_file():
-        declared, duplicate_keys = parse_env_file_full(example)
+        try:
+            declared, duplicate_keys = parse_env_file_full(example)
+        except OSError:
+            # Saying so once is useful; taking the whole run down is not, and
+            # the declared set is unknown, so the missing/unused checks are
+            # skipped rather than turning into a pile of false errors.
+            report.findings.append(Finding(
+                "unreadable", "error", f"{example_name} could not be read", example_name))
+            declared, duplicate_keys, template_readable = {}, [], False
         report.declared_vars = set(declared)
         for key, lineno in duplicate_keys:
             report.findings.append(Finding(
@@ -444,12 +453,12 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
             if check_secrets and not is_template:
                 _scan_secrets(rel, lineno, line, report)
 
-    for var, (rel, lineno) in sorted(report.used_vars.items()):
+    for var, (rel, lineno) in (sorted(report.used_vars.items()) if template_readable else []):
         if var not in report.declared_vars:
             report.findings.append(Finding(
                 "missing", "error",
                 f"{var} is used in code but not declared in {example_name}", rel, lineno))
-    if example.is_file():
+    if example.is_file() and template_readable:
         report.template = example_name
         declared_lines = _declared_lines(example)
         for var in sorted(report.declared_vars - set(report.used_vars) - ignore):
@@ -457,7 +466,7 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
                 "unused", "warning",
                 f"{var} is declared in {example_name} but never read in code",
                 example_name, declared_lines.get(var, 0)))
-    elif report.used_vars:
+    elif not example.is_file() and report.used_vars:
         report.findings.append(Finding(
             "missing", "warning",
             f"{example_name} not found; run 'envguard init' to generate it", example_name))
