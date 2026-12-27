@@ -46,6 +46,7 @@ Exit codes: `0` clean, `1` problems found, `2` bad usage.
 | Known secret formats (AWS, GitHub, GitLab, Slack, Stripe, Google, npm, SendGrid, Anthropic, OpenAI, Hugging Face, Shopify, DigitalOcean, Twilio, Telegram, JWT, private keys) | error | `AKIA...` |
 | Hard-coded high-entropy value in `password` / `token` / `api_key` assignments | error | `API_KEY = "x9Kq..."` |
 | Key declared more than once in `.env.example` | warning | duplicate `DATABASE_URL=` lines |
+| Template cannot be read | error | `.env.example` with no read permission |
 
 Reads env vars from Python (`os.getenv`, `os.environ[...]`, `os.environ.get`), JavaScript/TypeScript (`process.env.X`, `import.meta.env.X`), Go (`os.Getenv`), Rust (`env::var`), Ruby (`ENV[...]`), PHP/others (`getenv(...)`), and shell scripts (`$VAR` / `${VAR}` in `.sh` files). `${VAR}` references in compose
 files and other YAML count as usage too. Skips `node_modules`, `.git`, virtualenvs and build folders.
