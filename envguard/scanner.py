@@ -196,8 +196,10 @@ def _js_destructured_env_names(line: str) -> list:
 def _declared_lines(path: Path) -> dict:
     """Line number of each key's first declaration, for pointing at it in a finding."""
     lines = {}
+    # utf-8-sig: an editor that saved the file with a byte-order mark would
+    # otherwise hide the first key behind it.
     for lineno, raw in enumerate(
-            path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+            path.read_text(encoding="utf-8-sig", errors="ignore").splitlines(), 1):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
@@ -221,7 +223,7 @@ def parse_env_file_full(path: Path) -> tuple:
     out = {}
     dupes = []
     for lineno, raw in enumerate(
-            path.read_text(encoding="utf-8", errors="ignore").splitlines(), 1):
+            path.read_text(encoding="utf-8-sig", errors="ignore").splitlines(), 1):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
