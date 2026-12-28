@@ -488,9 +488,18 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
                 f"{var} is declared in {example_name} but never read in code",
                 example_name, declared_lines.get(var, 0)))
     elif not example.is_file() and report.used_vars:
-        report.findings.append(Finding(
-            "missing", "warning",
-            f"{example_name} not found; run 'envguard init' to generate it", example_name))
+        if example.exists():
+            # A directory (or other non-file) with the template's name is not a
+            # missing template: init cannot fix it, and saying "not found" sent
+            # people looking for a file that is right there.
+            report.findings.append(Finding(
+                "unreadable", "error",
+                f"{example_name} exists but is not a regular file; point --example at a file",
+                example_name))
+        else:
+            report.findings.append(Finding(
+                "missing", "warning",
+                f"{example_name} not found; run 'envguard init' to generate it", example_name))
     return report
 
 
