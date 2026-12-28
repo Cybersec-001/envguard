@@ -353,6 +353,23 @@ def iter_files(root: Path):
             yield Path(dirpath) / fn
 
 
+def _matches_exclude(rel: str, patterns) -> bool:
+    """True when a path glob in `exclude` covers this relative path.
+
+    fnmatch reads "**" as a plain "*", so a pattern written as "**/tests/*"
+    only matched a nested folder and silently left the top-level tests/ in the
+    scan. Strip the leading "**/" and try again, so the pattern means what the
+    person writing it meant.
+    """
+    for pattern in patterns:
+        for candidate in (pattern, pattern.rstrip("/") + "/*"):
+            if fnmatch.fnmatch(rel, candidate):
+                return True
+            if candidate.startswith("**/") and fnmatch.fnmatch(rel, candidate[3:]):
+                return True
+    return False
+
+
 def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
          ignore_vars=(), exclude=()) -> Report:
     root = Path(root).resolve()
@@ -390,8 +407,7 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
     for path in iter_files(root):
         rel = path.relative_to(root).as_posix()
         name = path.name
-        if any(fnmatch.fnmatch(rel, e) or fnmatch.fnmatch(rel, e.rstrip("/") + "/*")
-               for e in exclude):
+        if _matches_exclude(rel, exclude):
             continue
 
         # A path git already ignores is not going to be committed, so its
