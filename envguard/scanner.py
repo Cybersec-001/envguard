@@ -461,7 +461,12 @@ def scan(root, example_name: str = ".env.example", check_secrets: bool = True,
     if example.is_file() and template_readable:
         report.template = example_name
         declared_lines = _declared_lines(example)
-        for var in sorted(report.declared_vars - set(report.used_vars) - ignore):
+        # A value like DATABASE_URL=postgres://${DB_HOST}/db reads DB_HOST, so a
+        # key referenced from another declared value is used, not unused.
+        referenced = set()
+        for value in declared.values():
+            referenced.update(CONFIG_USAGE_PATTERNS[0].findall(value))
+        for var in sorted(report.declared_vars - set(report.used_vars) - ignore - referenced):
             report.findings.append(Finding(
                 "unused", "warning",
                 f"{var} is declared in {example_name} but never read in code",
