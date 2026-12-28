@@ -46,7 +46,13 @@ def main(argv=None) -> int:
             print(f"envguard: {target} exists (use --force to overwrite)", file=sys.stderr)
             return 2
         report = scan(root, args.example, check_secrets=False)
-        target.write_text(render_example(report), encoding="utf-8")
+        try:
+            target.write_text(render_example(report), encoding="utf-8")
+        except OSError as exc:
+            # A template path like config/.env.example points into a folder that
+            # may not exist yet; say which path failed instead of a traceback.
+            print(f"envguard: could not write {target}: {exc.strerror or exc}", file=sys.stderr)
+            return 2
         print(f"Wrote {target} with {len(set(report.used_vars) | report.declared_vars)} variables")
         return 0
 
