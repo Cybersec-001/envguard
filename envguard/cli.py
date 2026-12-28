@@ -80,7 +80,8 @@ def main(argv=None) -> int:
                    if report.skipped_large else "")
         if report.skipped_unreadable:
             skipped += f", {report.skipped_unreadable} file(s) could not be read"
-        template = "" if report.template == args.example else f" (read {report.template})"
+        template = (f" (read {report.template})"
+                    if report.template and report.template != args.example else "")
         print(f"\n{report.files_scanned} files scanned{skipped}{template}, "
               f"{report.errors} error(s), {report.warnings} warning(s)")
     if report.errors or (args.strict and report.warnings):
