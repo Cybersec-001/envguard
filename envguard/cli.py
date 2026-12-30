@@ -70,7 +70,12 @@ def main(argv=None) -> int:
             "template": report.template,
             "used_vars": len(report.used_vars),
             "declared_vars": len(report.declared_vars),
-            "findings": [f.to_dict() for f in report.findings]}, indent=2))
+            "findings": [f.to_dict() for f in report.findings],
+            # A CI job that parses this needs to know whether the run failed,
+            # which is not the same as "are there findings": with --strict a
+            # warning fails the run, without it only an error does.
+            "strict": bool(args.strict),
+            "failed": bool(report.errors or (args.strict and report.warnings))}, indent=2))
     else:
         for f in report.findings:
             loc = f"{f.file}:{f.line}" if f.line else f.file
