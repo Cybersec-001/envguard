@@ -64,6 +64,10 @@ def main(argv=None) -> int:
             "files_scanned": report.files_scanned,
             "skipped_large": report.skipped_large,
             "skipped_unreadable": report.skipped_unreadable,
+            # The counts alone leave a CI job unable to say which file was left
+            # out of the scan.
+            "skipped_large_files": sorted(report.skipped_large_files),
+            "skipped_unreadable_files": sorted(report.skipped_unreadable_files),
             "errors": report.errors, "warnings": report.warnings,
             "version": __version__,
             "example": args.example,
