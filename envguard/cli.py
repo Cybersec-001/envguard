@@ -33,6 +33,15 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def _name_hint(names, limit: int = 3) -> str:
+    """Name the files a count refers to, so the summary says which ones."""
+    if not names:
+        return ""
+    shown = ", ".join(sorted(names)[:limit])
+    extra = len(names) - limit
+    return f" ({shown}{f', +{extra} more' if extra > 0 else ''})"
+
+
 def main(argv=None) -> int:
     args = build_parser().parse_args(argv)
     root = Path(args.path)
@@ -85,10 +94,13 @@ def main(argv=None) -> int:
             loc = f"{f.file}:{f.line}" if f.line else f.file
             tag = "ERROR" if f.severity == "error" else "WARN "
             print(f"{tag} [{f.kind}] {loc}  {f.message}")
-        skipped = (f", {report.skipped_large} file(s) too large to scan"
-                   if report.skipped_large else "")
+        skipped = ""
+        if report.skipped_large:
+            skipped += (f", {report.skipped_large} file(s) too large to scan"
+                        + _name_hint(report.skipped_large_files))
         if report.skipped_unreadable:
-            skipped += f", {report.skipped_unreadable} file(s) could not be read"
+            skipped += (f", {report.skipped_unreadable} file(s) could not be read"
+                        + _name_hint(report.skipped_unreadable_files))
         template = (f" (read {report.template})"
                     if report.template and report.template != args.example else "")
         print(f"\n{report.files_scanned} files scanned{skipped}{template}, "
