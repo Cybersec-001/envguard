@@ -264,7 +264,8 @@ def load_gitignore(root: Path) -> list:
     """
     pats = []
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        dirnames[:] = sorted(d for d in dirnames
+                             if d not in SKIP_DIRS and not is_virtualenv(Path(dirpath) / d))
         if ".gitignore" not in filenames:
             continue
         base = Path(dirpath).relative_to(root).as_posix()
@@ -343,6 +344,17 @@ def is_env_file(name: str) -> bool:
     return name == ".env" or (name.startswith(".env.") and name not in ENV_TEMPLATES)
 
 
+def is_virtualenv(path: Path) -> bool:
+    """True when this directory is a Python virtualenv, whatever it is called.
+
+    `python -m venv env` is as common as `.venv`, and the fixed skip list only
+    covers the usual names. Scanning a virtualenv reports every setting its
+    third-party packages read, and takes a while doing it.
+    """
+    return ((path / "pyvenv.cfg").exists() or (path / "bin" / "activate").exists()
+            or (path / "Scripts" / "activate").exists())
+
+
 def iter_files(root: Path):
     """Every file under root, in path order.
 
@@ -350,7 +362,8 @@ def iter_files(root: Path):
     names are sorted here: the same tree has to give the same report anywhere.
     """
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        dirnames[:] = sorted(d for d in dirnames
+                             if d not in SKIP_DIRS and not is_virtualenv(Path(dirpath) / d))
         for fn in sorted(filenames):
             yield Path(dirpath) / fn
 
